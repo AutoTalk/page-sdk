@@ -1,0 +1,25 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ES2022", "DOM", "DOM.Iterable"],
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"jsx": "react-jsx",
+		"types": [],
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noImplicitReturns": true,
+		"skipLibCheck": true,
+		"isolatedModules": true,
+		"verbatimModuleSyntax": true,
+		"resolveJsonModule": true,
+		"noEmit": true,
+		"paths": {
+			"@autotalk/page-sdk": ["./src/index.ts"],
+			"@autotalk/page-sdk/react": ["./src/react.tsx"]
+		}
+	},
+	"include": ["src", "tests", "demo/src", "demo/vite.config.ts", "vitest.config.ts"]
+}

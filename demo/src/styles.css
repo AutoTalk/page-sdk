@@ -1,0 +1,58 @@
+:root { color: #22262b; background: #f4f5f2; font: 16px/1.45 system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button, select, input { min-height: 40px; padding: 6px 12px; border: 1px solid #b9beb6; border-radius: 6px; background: #fff; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+:focus-visible { outline: 3px solid #1f6f78; outline-offset: 2px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 10px 20px; background: #fff; border-bottom: 1px solid #dcdfd8; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+nav a { padding: 8px 12px; color: inherit; text-decoration: none; border-radius: 6px; }
+nav a[aria-current] { background: #dfeceb; font-weight: 600; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); }
+.layout.with-chat { grid-template-columns: minmax(0, 1fr) 380px; }
+main { position: relative; min-height: calc(100vh - 62px); padding: 20px 20px 96px; }
+h1 { margin: 0 0 16px; font-size: 26px; }
+h2 { margin: 0 0 8px; font-size: 19px; }
+.card { background: #fff; border: 1px solid #dcdfd8; border-radius: 10px; }
+form.card { display: grid; gap: 14px; max-width: 460px; padding: 18px; margin-bottom: 20px; }
+form label, .field { display: grid; gap: 4px; font-weight: 500; }
+label.inline { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+section.card { padding: 18px; margin-bottom: 20px; max-width: 520px; }
+canvas.card { max-width: 100%; height: auto; }
+.primary { background: #1f6f78; border-color: #1f6f78; color: #fff; font-weight: 600; }
+.danger { border-color: #b3261e; color: #b3261e; }
+.error, .success { margin: 0; }
+.error:empty, .success:empty { display: none; }
+.error { color: #b3261e; }
+.success { color: #22643c; }
+.combobox { position: relative; }
+.combobox > button { width: 100%; text-align: left; }
+.combobox ul { position: absolute; z-index: 2; inset: calc(100% + 4px) 0 auto; margin: 0; padding: 4px; list-style: none; background: #fff; border: 1px solid #b9beb6; border-radius: 6px; }
+.combobox li button { width: 100%; text-align: left; border: 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; min-width: 420px; }
+th, td { padding: 10px 16px; text-align: left; border-bottom: 1px solid #ecefe9; }
+.orders { overflow: auto; }
+.order { position: absolute; left: 0; width: 100%; display: grid; grid-template-columns: 70px 130px 80px 80px minmax(0, 1fr); gap: 12px; align-items: center; text-align: left; border: 0; border-bottom: 1px solid #ecefe9; border-radius: 0; }
+.order > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.backdrop { position: absolute; z-index: 5; inset: 0; display: grid; place-items: start center; padding: 60px 16px; background: rgb(20 24 28 / .45); }
+.modal { width: min(460px, 100%); padding: 20px; }
+.modal blockquote { margin: 12px 0; padding-left: 12px; border-left: 3px solid #b9beb6; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: #fff; border-left: 1px solid #dcdfd8; }
+.chat[data-open="false"] { position: fixed; visibility: hidden; pointer-events: none; }
+.chat-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #dcdfd8; }
+.chat iframe { flex: 1; width: 100%; border: 0; }
+.hint { padding: 16px; }
+.ring { position: fixed; z-index: 20; pointer-events: none; border: 3px solid #c2571a; border-radius: 10px; }
+.mark { position: fixed; z-index: 21; width: 280px; padding: 12px 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .2); }
+.mark p { margin: 4px 0 10px; }
+@media (max-width: 800px) {
+	.layout.with-chat { grid-template-columns: minmax(0, 1fr); }
+	.chat { position: fixed; z-index: 30; inset: 0; border: 0; }
+	main { padding: 16px 14px 96px; }
+	.order { grid-template-columns: 62px minmax(0, 1fr) 74px; }
+	.order span:nth-of-type(3), .order i { display: none; }
+}
