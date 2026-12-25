@@ -1,3 +1,5 @@
+import {all, bodyOf, rootElementOf} from "./nodes.js";
+
 /** "The assistant is using this page · Stop", in a shadow root so the page's styles and this one's never meet. */
 export interface PageAgentLabels {
 	/** Read out when the bar appears. */
@@ -89,14 +91,14 @@ let text: HTMLElement;
 	/** A native modal makes everything outside it inert, Stop included: the bar moves into it, and back out after. */
 	const place = () => {
 		if (!shown || !host) return;
-		const modal = Array.from(doc.querySelectorAll("dialog[open]")).filter((el) => {
+		const modal = all(doc, "dialog[open]").filter((el) => {
 			try {
 				return el.matches(":modal");
 			} catch {
 				return false;
 			}
 		}).at(-1);
-		const parent = modal ?? doc.body;
+		const parent = modal ?? bodyOf(doc);
 		if (host.parentNode !== parent) parent.append(host);
 	};
 	const observer = new MutationObserver(place);
@@ -115,7 +117,7 @@ let text: HTMLElement;
 			}
 			shown = true;
 			place();
-			observer.observe(doc.documentElement, {childList: true, subtree: true, attributes: true, attributeFilter: ["open"]});
+			observer.observe(rootElementOf(doc), {childList: true, subtree: true, attributes: true, attributeFilter: ["open"]});
 			clearTimeout(speak);
 			speak = setTimeout(() => {
 				status.textContent = words.active;

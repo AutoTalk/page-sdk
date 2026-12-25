@@ -1,8 +1,8 @@
-/** What the host's code declared. Nothing else on the page exists for the agent. */
+/** What the host's code declared. With automatic mode off, nothing else on the page exists for the agent. */
 import {isSecretElement, isShown, type ElementState} from "./dom.js";
 import {
 	isPageParamName, PAGE_ELEMENT_OPS, PAGE_ID_PATTERN,
-	type PageElementOp, type PageElementRole, type PageHostError, type PageRegionRole, type PageRisk,
+	type DeclaredRisk, type PageElementOp, type PageElementRole, type PageHostError, type PageRegionRole,
 } from "./protocol.js";
 import type {Warn} from "./warnings.js";
 
@@ -44,7 +44,7 @@ export interface ElementOptions {
 	/** What the agent may do with it. Nothing by default: it is only seen. */
 	ops?: readonly PageElementOp[];
 	/** `confirm` for anything that saves, sends, deletes or pays: the person approves each time. */
-	risk?: PageRisk;
+	risk?: DeclaredRisk;
 	/** Lets the agent read the current value (or whether it is checked). */
 	share?: "value";
 	/** Never read, never written. */
@@ -63,7 +63,7 @@ export interface RegionRow {
 	cells: readonly string[];
 	/** Which of the region's `rowActions` this row takes; all by default. */
 	ops?: readonly PageElementOp[];
-	risk?: PageRisk;
+	risk?: DeclaredRisk;
 }
 export interface RowActionContext {
 	rowKey: string;
@@ -78,7 +78,7 @@ export interface RegionOptions {
 	rows?: (limit: number) => readonly RegionRow[] | {rows: readonly RegionRow[]; totalRows?: number};
 	rowActions?: Partial<Record<PageElementOp, (context: RowActionContext) => unknown>>;
 	/** For every row that doesn't say its own. */
-	rowRisk?: PageRisk;
+	rowRisk?: DeclaredRisk;
 	/** Other people wrote this text (notes, reviews): it is quoted to the agent, and declares nothing. */
 	untrusted?: boolean;
 	/** Shares the text shown in the region's element. Read-only; field values are never in it. */
@@ -102,7 +102,7 @@ export interface FunctionOptions {
 	label: string;
 	description: string;
 	params?: readonly PageParamOptions[];
-	risk: PageRisk;
+	risk: DeclaredRisk;
 	/** What it returns goes to the agent as text or JSON, at most 2,000 characters. */
 	run: (params: Record<string, string | number | boolean | null>, context: {signal: AbortSignal}) => unknown;
 }
@@ -169,6 +169,7 @@ export class Registry {
 	readonly looks = new Shelf<LookOptions>();
 	readonly messages = new Set<{source: ElementSource; options: MessageOptions}>();
 	readonly redactions = new Set<ElementSource>();
+	private readonly harmless = new Set<ElementSource>();
 
 	constructor(private readonly warn: Warn, private readonly onChange: () => void) {}
 
@@ -214,6 +215,14 @@ export class Registry {
 		const entry = () => elementOf(source);
 		this.redactions.add(entry);
 		return () => void this.redactions.delete(entry);
+	}
+	addHarmless(source: ElementSource): Unregister {
+		const entry = () => elementOf(source);
+		this.harmless.add(entry);
+		return () => void this.harmless.delete(entry);
+	}
+	harmlessElements(): Element[] {
+		return [...this.harmless].map(elementOf).filter((el): el is Element => el !== null);
 	}
 	redactedElements(): Element[] {
 		return [...this.redactions].map(elementOf).filter((el): el is Element => el !== null);

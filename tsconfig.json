@@ -21,5 +21,5 @@
 			"@autotalk/page-sdk/react": ["./src/react.tsx"]
 		}
 	},
-	"include": ["src", "tests", "demo/src", "demo/vite.config.ts", "vitest.config.ts"]
+	"include": ["src", "tests", "browser", "demo/src", "demo/vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
 }

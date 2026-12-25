@@ -151,12 +151,25 @@ describe("secrets are refused, whatever was declared", () => {
 	});
 });
 
+describe("a risk nobody gave", () => {
+	it("is taken from what the element says, in automatic mode only; a given one stands", async () => {
+		const page = openPage(`<div id="a">Delete</div><div id="b">x</div><div id="c">Delete</div><div id="d">Next page</div><p data-agent-risk="confirm"><b id="e">Start</b></p>`);
+		for (const [id, options] of Object.entries({a: {label: "Delete order"}, b: {label: "Excluir pedido"}, c: {label: "Delete order", risk: "none"}, d: {label: "Next page"}, e: {label: "Start"}} as const)) {
+			page.agent.registerElement(id, page.$(`#${id}`), {ops: ["click"], ...options});
+		}
+		const risks = (snapshot: {elements: Array<{id: string; risk: string}>}) => Object.fromEntries(snapshot.elements.map(({id, risk}) => [id, risk]));
+		expect(risks(page.agent.snapshot())).toMatchObject({a: "confirm", b: "confirm", c: "none", d: "none", e: "confirm"});
+		// An older chat gets what version 0.3 said.
+		expect(risks(await page.look())).toMatchObject({a: "none", b: "none", c: "none", d: "none", e: "none"});
+	});
+});
+
 describe("warnings for the developer", () => {
 	it("name the usual mistakes, once each", async () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const page = openPage(`
 			<form><button id="save">Save</button><input id="f"><input id="p" type="password"></form>
-			<b data-guide="stray">x</b><i data-agent-ops="click">y</i>`, {dev: true});
+			<b data-guide="stray">x</b><i data-agent-ops="click">y</i>`, {dev: true, automatic: false});
 		page.agent.registerElement("save", page.$("#save"), {label: "Save", ops: ["click"]});
 		page.agent.registerElement("field", page.$("#f"), {label: "", ops: ["fill"]});
 		page.agent.registerElement("pass", page.$("#p"), {label: "Password", ops: ["fill"]});

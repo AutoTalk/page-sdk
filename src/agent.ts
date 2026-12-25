@@ -1,5 +1,7 @@
 import {createControlBar, DEFAULT_LABELS, type ControlBar, type ControlBarContext, type PageAgentLabels} from "./controlBar.js";
-import {clearControl, clickElement, fillControl, focusElement, holdsValue, scrollToElement, selectOption, setChecked, type ActOutcome} from "./dom.js";
+import {clearControl, clickElement, fillControl, focusElement, holdsValue, isShown, scrollToElement, selectOption, setChecked, watchPasswords, type ActOutcome, type Hands} from "./dom.js";
+import {broughtBy, watchLeaving, type Leaving} from "./leaving.js";
+import {createOutline, type OutlineBox} from "./outline.js";
 import {Page, type DeclaredElement} from "./page.js";
 import {pageEventMessage, type PageEventData} from "./pageEvent.js";
 import {
@@ -12,7 +14,9 @@ import {
 	type ElementOptions, type ElementSource, type FunctionOptions, type Live, type LookOptions, type MessageOptions, type PageParamOptions,
 	type RegionOptions, type RouteOptions, type Unregister,
 } from "./registry.js";
-import {SETTLE_MAX_MS, waitForSettle} from "./settle.js";
+import {hideSecrets} from "./secretText.js";
+import {all, focusedOf} from "./nodes.js";
+import {BUSY_MAX_MS, SETTLE_MAX_MS, SETTLE_QUIET_MS, UNTOLD_MAX_MS, UNTOLD_QUIET_MS, waitForSettle} from "./settle.js";
 import {openTabIdentity, randomToken, type TabIdentity} from "./tab.js";
 import {createWarn, isDevelopment, type Warn} from "./warnings.js";
 
@@ -38,13 +42,18 @@ export interface PageAgentOptions {
 	getChatWindow?: () => Window | null | undefined;
 	/** The chat's exact origin (`https://chat.example.com`), or a function when it is known later. */
 	chatOrigin: string | (() => string | null | undefined);
+	/**
+	 * Whether the SDK finds the page's text, links, fields and buttons by itself (default). Mark what is private with
+	 * `data-agent-redact`. False leaves the agent only what you declare.
+	 */
+	automatic?: boolean;
 	/** The only ids that `data-guide` attributes may declare. */
 	attributeIds?: readonly string[];
 	/** Narrows what the agent may ask at all, e.g. `["snapshot", "point"]` for a read-only page. */
 	ops?: readonly PageOp[];
 	/** Names of the page events you send, for the agent to wait on. */
 	events?: readonly string[];
-	/** Shows your own highlight. Answer false when it could not. Without it the agent cannot point. */
+	/** Shows your own highlight. Answer false when it could not. Without it a plain frame is drawn, or none when `automatic` is false. */
 	onPoint?: (request: PointRequest) => unknown;
 	/** Take your highlight away: the agent moved on, or the person stopped it. */
 	onPointEnd?: () => void;
@@ -78,6 +87,11 @@ export interface PageAgent {
 	registerMessage(element: ElementSource, options?: MessageOptions): Unregister;
 	/** Takes a part of the page out of every snapshot and picture. */
 	registerRedaction(element: ElementSource): Unregister;
+	/**
+	 * Nothing inside changes anything by itself: a filter, or answers that count once a button is pressed. The one permission per
+	 * chat covers it, where each button would ask the first time. What says that it saves, sends or deletes still asks.
+	 */
+	registerHarmless(element: ElementSource): Unregister;
 	/** Sends a `pageEvent` to the chat. */
 	emitEvent(name: string, data?: PageEventData): void;
 	/** Notes an event you already send yourself, for the answer of the action that caused it. */
@@ -88,15 +102,15 @@ export interface PageAgent {
 	refresh(): void;
 	/** The person's Stop, for your own control bar. */
 	stop(): void;
-	/** What the agent would see now: for your tests. */
-	snapshot(): PageSnapshot;
+	/** What the agent would see now, or in one part of a long page (`page-2`): for your tests. */
+	snapshot(options?: {region?: string}): PageSnapshot;
 	readonly tabId: string | null;
 	start(): void;
 	/** Stops listening. Registrations stay, and `start()` works again. */
 	destroy(): void;
 }
 
-type Answer = Pick<PageResultMessage, "ok" | "error" | "reason" | "snapshot" | "image"> & {value?: unknown};
+type Answer = Pick<PageResultMessage, "ok" | "error" | "reason" | "snapshot" | "untold" | "image"> & {value?: unknown};
 type AbortCode = Extract<PageHostError, "user_interrupted" | "stopped" | "failed">;
 
 const PUBLISH_DELAY_MS = 50;
@@ -108,10 +122,12 @@ const MAX_RUN_MS = 60_000;
 const ANSWER_MARGIN_MS = 250;
 /** What Stop refuses until the chat takes control again. Reading and pointing stay possible. */
 const WRITES: ReadonlySet<PageOp> = new Set(["navigate", "fill", "act", "call"]);
+/** What can load a new page. */
+const LEAVES: ReadonlySet<PageOp> = new Set(["navigate", "act", "call"]);
 /** What the person's own click or key interrupts. */
 const INTERRUPTIBLE: ReadonlySet<PageOp> = new Set(["fill", "act", "call"]);
 
-const DEFAULT_HANDLERS: Record<PageElementOp, (el: Element, value: string | undefined) => ActOutcome> = {
+const DEFAULT_HANDLERS: Record<PageElementOp, (el: Element, value: string | undefined, hands: Hands) => ActOutcome> = {
 	click: clickElement,
 	open: clickElement,
 	fill: (el, value) => fillControl(el, value ?? ""),
@@ -140,6 +156,16 @@ function asType(value: unknown, type: "string" | "number" | "boolean"): string |
 	return /^-?\d+(\.\d+)?$/u.test(value) ? Number(value) : null;
 }
 
+function busyParts(): Set<Element> {
+	return new Set(all(document, "[aria-busy=\"true\"]"));
+}
+
+/** The elements a request is about. */
+function usedBy(request: PageRequestMessage): string[] {
+	if (request.op === "fill") return request.args.fields.map(({target}) => target);
+	return request.op === "act" && typeof request.target === "string" ? [request.target] : [];
+}
+
 class Running {
 	readonly controller = new AbortController();
 	readonly events = new Set<string>();
@@ -149,6 +175,10 @@ class Running {
 	reason = "";
 	/** Throws when the settled page did not keep what was done. */
 	recheck: () => void = () => {};
+	/** Something was used that no code of the page's answers for: only the page can show when that is over. */
+	untold = false;
+	/** The parts that were busy before it: some pages leave one so for ever. */
+	busyBefore: ReadonlySet<Element> = new Set();
 	constructor(readonly op: PageOp) {}
 
 	/** A write that began: from here on nobody can say that nothing was done. */
@@ -200,7 +230,13 @@ class Agent implements PageAgent {
 	private page: Page | null = null;
 	private tab: TabIdentity | null = null;
 	private bar: ControlBar | null = null;
+	private outline: OutlineBox | null = null;
+	private unwatch: () => void = () => {};
+	/** Whether the frame on the page is of a card in the chat, not of something the agent points at. */
+	private marks = false;
 	private ready = false;
+	/** The request that loaded this page. */
+	private broughtBy: string | null = null;
 	private lastCapabilities = "";
 	private publishTimer: ReturnType<typeof setTimeout> | undefined;
 	private running: Running | null = null;
@@ -242,6 +278,9 @@ class Agent implements PageAgent {
 	registerMessage(element: ElementSource, options: MessageOptions = {}): Unregister {
 		return this.registry.addMessage(element, options);
 	}
+	registerHarmless(element: ElementSource): Unregister {
+		return this.registry.addHarmless(element);
+	}
 	registerRedaction(element: ElementSource): Unregister {
 		return this.registry.addRedaction(element);
 	}
@@ -254,6 +293,7 @@ class Agent implements PageAgent {
 
 	start(): void {
 		if (this.page) return;
+		this.broughtBy ??= broughtBy();
 		this.page = new Page(this.registry, {
 			doc: document,
 			attributeIds: new Set((this.options.attributeIds ?? []).filter((id) => PAGE_ID_PATTERN.test(id))),
@@ -271,6 +311,9 @@ class Agent implements PageAgent {
 				labels: () => ({...DEFAULT_LABELS, ...(this.options.labels ? current(this.options.labels) : {})}),
 			});
 		}
+		this.outline = createOutline(document, () => this.chatWindow() !== null);
+		const unwatch = [watchPasswords(document), ...(this.automatic ? [this.page.watch()] : [])];
+		this.unwatch = () => unwatch.forEach((end) => end());
 		window.addEventListener("message", this.onMessage);
 		this.tab = openTabIdentity(() => this.publish());
 		this.schedulePublish();
@@ -279,11 +322,14 @@ class Agent implements PageAgent {
 	destroy(): void {
 		if (!this.page) return;
 		window.removeEventListener("message", this.onMessage);
+		this.unwatch();
 		clearTimeout(this.publishTimer);
 		this.running?.abort("stopped", "The page closed its assistant.");
 		this.stops += 1;
 		this.bar?.hide();
 		this.bar = null;
+		this.outline?.hide();
+		this.outline = null;
 		this.tab?.stop();
 		this.tab = null;
 		this.page = null;
@@ -307,10 +353,10 @@ class Agent implements PageAgent {
 		const {iframe} = this.options;
 		if (iframe) return typeof iframe === "function" ? iframe() : iframe;
 		const chat = this.chatWindow();
-		return chat ? Array.from(document.querySelectorAll("iframe")).find((frame) => frame.contentWindow === chat) ?? null : null;
+		return chat ? (all(document, "iframe") as HTMLIFrameElement[]).find((frame) => frame.contentWindow === chat) ?? null : null;
 	}
 	private ownUi(): Element[] {
-		return [this.chatFrame(), this.bar?.element ?? null, ...(this.options.ownUi ?? []).map(elementOf)].filter((el): el is Element => el !== null);
+		return [this.chatFrame(), this.bar?.element ?? null, this.outline?.element ?? null, ...(this.options.ownUi ?? []).map(elementOf)].filter((el): el is Element => el !== null);
 	}
 	private post(message: object | null): void {
 		const origin = this.origin();
@@ -329,6 +375,7 @@ class Agent implements PageAgent {
 			// A chat that (re)loaded knows nothing yet, and controls nothing.
 			this.halted = false;
 			this.bar?.hide();
+			this.mark(null);
 			this.announce();
 		} else if (type === "pageControl") {
 			this.control(event.data);
@@ -344,7 +391,8 @@ class Agent implements PageAgent {
 	private endPoint(): void {
 		if (this.pointed === null) return;
 		this.pointed = null;
-		this.options.onPointEnd?.();
+		if (this.options.onPoint) this.options.onPointEnd?.();
+		else this.outline?.hide();
 	}
 
 	// ── Capabilities ──
@@ -365,7 +413,7 @@ class Agent implements PageAgent {
 			snapshot: true,
 			fill: true,
 			act: true,
-			point: this.options.onPoint !== undefined,
+			point: this.options.onPoint !== undefined || this.automatic,
 			navigate: this.registry.routes.all().length > 0,
 			call: this.registry.functions.all().length > 0,
 			look: this.registry.looks.all().length > 0,
@@ -377,7 +425,7 @@ class Agent implements PageAgent {
 		if (!this.page) return;
 		clearTimeout(this.publishTimer);
 		this.publishTimer = setTimeout(() => {
-			if (this.dev) this.page?.checkDeclarations();
+			if (this.dev) this.page?.checkDeclarations(this.automatic);
 			this.publish();
 		}, PUBLISH_DELAY_MS);
 	}
@@ -391,6 +439,7 @@ class Agent implements PageAgent {
 			const message = pageCapabilitiesMessage({
 				tabId: tab.id,
 				ops: this.ops(),
+				...(this.automatic ? {automatic: true as const} : {}),
 				routes: this.registry.routes.all().map(({id, options}) => {
 					const route = current(options);
 					return {id, label: route.label, params: params(route.params)};
@@ -418,7 +467,8 @@ class Agent implements PageAgent {
 	private control(data: unknown): void {
 		const message = sanitizePageControl(data);
 		if (!message) return;
-		const {type: _type, v: _v, ...request} = message;
+		const {type: _type, v: _v, mark, ...request} = message;
+		if (mark !== undefined) this.mark(mark);
 		if (message.active) {
 			this.halted = false;
 			this.bar?.show();
@@ -426,6 +476,18 @@ class Agent implements PageAgent {
 			this.bar?.hide();
 		}
 		this.notifyControl(request);
+	}
+	/** Outlines what a card in the chat asks about, so that the person sees which one it is; null when it is answered. */
+	private mark(id: string | null): void {
+		const {page} = this;
+		const element = id !== null && page ? page.lookUp(id, this.automatic) : null;
+		if (page && element && !element.secret && page.isReachable(element.el)) {
+			this.outline?.show(element.el);
+			this.marks = true;
+		} else if (this.marks) {
+			this.outline?.hide();
+			this.marks = false;
+		}
 	}
 	private notifyControl(request: ControlRequest): void {
 		try {
@@ -459,9 +521,19 @@ class Agent implements PageAgent {
 		this.running?.events.add(name);
 	}
 
-	snapshot(): PageSnapshot {
-		if (!this.page) throw new Error("[page-sdk] start() first");
-		return this.page.snapshot();
+	private get automatic(): boolean {
+		return this.options.automatic !== false;
+	}
+	snapshot(options: {region?: string} = {}): PageSnapshot {
+		const {page} = this;
+		if (!page) throw new Error("[page-sdk] start() first");
+		const before = page.automatic;
+		page.automatic = this.automatic;
+		try {
+			return page.snapshot(options);
+		} finally {
+			page.automatic = before;
+		}
 	}
 
 	// ── Requests ──
@@ -490,7 +562,8 @@ class Agent implements PageAgent {
 		// The host's code: when it throws, the answer goes without a route, and the queue goes on.
 		const route = (): string => {
 			try {
-				return this.page?.route() ?? "";
+				const path = this.page?.route() ?? "";
+				return request?.automatic ? hideSecrets(path) : path;
 			} catch (error) {
 				console.error("[page-sdk] getRoute failed", error);
 				return "";
@@ -525,20 +598,28 @@ class Agent implements PageAgent {
 		const writes = WRITES.has(request.op);
 		if (writes && (this.halted || stops !== this.stops)) return {ok: false, error: "stopped", reason: "The person pressed Stop."};
 		if (!this.ops().includes(request.op)) return {ok: false, error: "page_unsupported"};
+		// One request at a time, so this holds until its answer is written.
+		page.automatic = this.automatic && request.automatic === true;
 
 		const until = Date.now() + Math.min(Math.max(left - ANSWER_MARGIN_MS, left / 2), MAX_RUN_MS);
 		const timer = setTimeout(() => running.abort("failed", "It did not finish in time."), until - Date.now());
 		const release = INTERRUPTIBLE.has(request.op) ? this.watchPerson(running) : () => {};
+		if (writes && page.automatic) running.busyBefore = busyParts();
+		const leaving: Leaving | null = LEAVES.has(request.op) ? watchLeaving(request.requestId) : null;
 		let answer: Answer;
 		try {
 			try {
 				answer = {ok: true, ...await this.dispatch(page, request, running)};
 			} catch (error) {
 				answer = this.refusal(error, running);
+				// Should the page load anew by itself now, that is no answer to this.
+				leaving?.end();
 			}
 			if (writes) {
 				try {
-					if (!running.controller.signal.aborted) await this.settle(running, until);
+					if (!running.controller.signal.aborted) await this.settle(page, running, until);
+					// The browser is on its way to another page: this one has nothing more to say. The next one answers.
+					if (leaving?.started()) await leaving.stays(until - Date.now(), running.controller.signal);
 					if (answer.ok) {
 						try {
 							// Taken over while settling: what was done is done, but the agent must stop here. Only settling cut
@@ -549,7 +630,9 @@ class Agent implements PageAgent {
 							answer = this.refusal(error, running);
 						}
 					}
-					answer.snapshot = page.snapshot();
+					// A fill is looked at again; of anything else, nobody but the page can say.
+					if (answer.ok && request.op === "act" && running.untold) answer.untold = true;
+					answer.snapshot = page.snapshot({used: usedBy(request)});
 				} catch (error) {
 					console.error(`[page-sdk] the page could not be read after "${request.op}"`, error);
 					// A refusal still says what it said: nothing ran.
@@ -558,16 +641,21 @@ class Agent implements PageAgent {
 			}
 		} finally {
 			release();
+			leaving?.end();
 			clearTimeout(timer);
 		}
 		return answer;
 	}
 
-	private async settle(running: Running, until: number): Promise<void> {
+	private async settle(page: Page, running: Running, until: number): Promise<void> {
 		const bar = this.bar?.element ?? null;
 		const frame = this.chatFrame();
+		const left = until - Date.now();
+		const untold = page.automatic && running.untold;
 		await waitForSettle(document, {
-			maxMs: Math.min(SETTLE_MAX_MS, until - Date.now()),
+			quietMs: untold ? UNTOLD_QUIET_MS : SETTLE_QUIET_MS,
+			maxMs: Math.min(untold ? UNTOLD_MAX_MS : SETTLE_MAX_MS, left),
+			...(page.automatic ? {busyMs: Math.min(BUSY_MAX_MS, left), isBusy: () => [...busyParts()].some((el) => !running.busyBefore.has(el) && isShown(el))} : {}),
 			signal: running.controller.signal,
 			ignore: (node) => (bar?.contains(node) ?? false) || node === frame,
 		});
@@ -601,7 +689,13 @@ class Agent implements PageAgent {
 	private async dispatch(page: Page, request: PageRequestMessage, running: Running): Promise<Partial<Answer>> {
 		switch (request.op) {
 			case "snapshot":
-				if (request.args.region !== undefined && !page.region(request.args.region)) throw new PageActionError("unknown_target");
+				if (request.args.after !== undefined) {
+					if (request.args.after !== this.broughtBy) throw new PageActionError("unknown_outcome", "Nobody knows how that ended: this page was not loaded by it.");
+					// It may still be drawing itself.
+					running.untold = true;
+					await this.settle(page, running, request.deadlineAt - ANSWER_MARGIN_MS);
+				}
+				if (request.args.region !== undefined && !page.region(request.args.region) && !page.isPart(request.args.region)) throw new PageActionError("unknown_target");
 				return {snapshot: page.snapshot(request.args)};
 			case "point": return this.point(page, request, running);
 			case "navigate": return this.navigate(page, request, running);
@@ -616,8 +710,14 @@ class Agent implements PageAgent {
 		const element = page.element(target);
 		if (!element) throw new PageActionError("unknown_target");
 		if (!page.isReachable(element.el)) throw new PageActionError("element_hidden");
-		const shown = await running.race(() => this.options.onPoint!({target, element: element.el, label: element.label, ...args}));
-		if (shown === false) throw new PageActionError("failed", "The page could not show the mark.");
+		const {onPoint} = this.options;
+		if (onPoint) {
+			const shown = await running.race(() => onPoint({target, element: element.el, label: element.label, ...args}));
+			if (shown === false) throw new PageActionError("failed", "The page could not show the mark.");
+		} else {
+			this.outline?.show(element.el, args);
+			this.marks = false;
+		}
 		this.pointed = requestId;
 		return {};
 	}
@@ -702,14 +802,19 @@ class Agent implements PageAgent {
 	private checkEnabled(page: Page, element: DeclaredElement, op: PageElementOp): void {
 		if (op !== "scroll" && page.stateOf(element)?.disabled) throw new PageActionError("element_disabled");
 	}
-	private async runElement(element: DeclaredElement, op: PageElementOp, value: string | undefined, running: Running): Promise<void> {
+	private async runElement(page: Page, element: DeclaredElement, op: PageElementOp, value: string | undefined, running: Running): Promise<void> {
 		const {signal} = running.controller;
 		const handler = element.handlers[op];
 		if (handler) {
-			await running.race(() => handler({element: element.el, signal, ...(value !== undefined ? {value} : {})}));
+			await page.acts(() => running.race(() => handler({element: element.el, signal, ...(value !== undefined ? {value} : {})})));
 			return;
 		}
-		const refused = await running.race(() => DEFAULT_HANDLERS[op](element.el, value));
+		// A choice that is private was never offered.
+		if (element.found && op === "select" && !page.stateOf(element)?.options?.some((option) => option.value === value)) throw new PageActionError("value_rejected", "There is no such option.");
+		// Of a box that is not drawn, the label is what people see, and the box what is ticked.
+		const el = op === "check" && element.found ? element.found.of : element.el;
+		if (op !== "focus" && op !== "scroll") running.untold = true;
+		const refused = await page.acts(() => running.race(() => DEFAULT_HANDLERS[op](el, value, {keepFocus: focusedOf(document) === this.chatFrame()})));
 		if (refused) throw new PageActionError(refused.error, refused.reason);
 	}
 
@@ -730,9 +835,11 @@ class Agent implements PageAgent {
 			});
 		}
 		this.checkPlace(page, snapshotId, true);
+		const records = new Map<string, string>();
 		for (const {target} of args.fields) {
 			named(target, () => {
 				const element = this.checkElement(page, target, "fill", args.confirmed);
+				if (element.found?.record) records.set(target, element.found.same);
 				if (page.isElementStale(snapshotId!, element)) throw new PageActionError("stale_snapshot");
 				this.checkEnabled(page, element, "fill");
 			});
@@ -740,10 +847,11 @@ class Agent implements PageAgent {
 		let filled = 0;
 		for (const {target, value} of args.fields) {
 			try {
-				// Filling one field can hide, disable or replace the next.
+				// Filling one field can hide, disable or replace the next, or put another record in its row.
 				const element = this.checkElement(page, target, "fill", args.confirmed);
+				if (records.has(target) && element.found?.same !== records.get(target)) throw new PageActionError("stale_snapshot");
 				this.checkEnabled(page, element, "fill");
-				await this.runElement(element, "fill", value, running);
+				await this.runElement(page, element, "fill", value, running);
 			} catch (error) {
 				if (!(error instanceof PageActionError)) throw error;
 				// With another field filled, "nothing was done" is no longer true.
@@ -775,7 +883,7 @@ class Agent implements PageAgent {
 		const element = this.checkElement(page, target, args.op, args.confirmed);
 		if (page.isElementStale(snapshotId!, element)) throw new PageActionError("stale_snapshot", "This element changed since that snapshot.");
 		this.checkEnabled(page, element, args.op);
-		await this.runElement(element, args.op, args.value, running);
+		await this.runElement(page, element, args.op, args.value, running);
 		return {};
 	}
 
@@ -792,14 +900,15 @@ class Agent implements PageAgent {
 		this.checkConfirmed(row.risk, args.confirmed);
 		if (region.el && !page.isReachable(region.el)) throw new PageActionError("element_hidden");
 		if (page.isRowStale(snapshotId!, target.region, row)) throw new PageActionError("stale_snapshot", "This row changed since that snapshot.");
-		await running.race(() => handler({rowKey: row.key, signal: running.controller.signal, ...(args.value !== undefined ? {value: args.value} : {})}));
+		await page.acts(() => running.race(() => handler({rowKey: row.key, signal: running.controller.signal, ...(args.value !== undefined ? {value: args.value} : {})})));
 		return {};
 	}
 }
 
 /**
- * Connects the page to the AutoTalk chat in its iframe. The agent reaches only what is registered on the answer, or
- * marked with a `data-guide` id listed in `attributeIds`.
+ * Connects the page to the AutoTalk chat in its iframe. The agent finds what the page shows by itself, except what is marked
+ * `data-agent-redact`. What is registered on the answer comes with your own words, rules and handlers. With
+ * `automatic: false` there is nothing else.
  */
 export function createPageAgent(options: PageAgentOptions): PageAgent {
 	const agent = new Agent(options);

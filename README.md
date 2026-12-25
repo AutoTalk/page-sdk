@@ -1,10 +1,10 @@
 # @autotalk/page-sdk
 
-Your AutoTalk chat agent, embedded in your web app, can read the page your user is on, point at things, fill fields and press buttons. It reaches **only what your code declares**, and your own code runs every action. This package is that code: it runs in your page, has no dependencies, and loads nothing from AutoTalk.
+Your AutoTalk chat agent, embedded in your web app, can read the page your user is on, point at things, open screens, fill fields and press buttons. The SDK **finds all of that by itself**. You say what is private, and declare what needs other treatment. Your user is asked before anything is saved, sent or deleted.
 
-It runs with your user's full rights. Read [Safety](#safety) before you declare a button that saves something.
+It runs with your user's full rights, and what the page shows goes to the agent. Read [What is private](#what-is-private) and [Safety](#safety) before you switch it on.
 
-You need a chat embedded with `session=parent` and `parentOrigin`, and page tools switched on for that channel, with your app's origin in its allowed origins.
+You need a chat embedded with `session=parent` and `parentOrigin`, and page tools switched on for that channel, with your app's origin in its allowed origins. The package is ES2022: Chrome and Edge 92, Firefox 90, Safari 15.4, or later.
 
 ## Install
 
@@ -17,18 +17,15 @@ npm install @autotalk/page-sdk
 ```ts
 import {createPageAgent} from "@autotalk/page-sdk";
 
-const agent = createPageAgent({
+createPageAgent({
 	iframe: document.querySelector<HTMLIFrameElement>("#chat")!,
 	chatOrigin: "https://chat.example.com", // exact, no path
-	onPoint: ({element, title, text}) => showMyHighlight(element, title, text),
 });
-
-agent.registerElement("discount-code", codeInput, {label: "Discount code", ops: ["fill"], share: "value"});
-agent.registerElement("discount-save", saveButton, {label: "Save discount", ops: ["click"], risk: "confirm"});
-agent.registerRoute("discounts", {label: "Discounts", navigate: () => router.push("/discounts")});
 ```
 
-Create the agent before the chat finishes loading. If you can't, call `agent.announce()` once the chat is ready. Every `register…` call returns a function that undoes it.
+That is all it takes. Create it before the chat finishes loading. If you can't, call `agent.announce()` once the chat is ready.
+
+`createPageAgent({…, automatic: false})` leaves the agent only what you [declare](#declaring).
 
 The SDK does not hand over the chat session or send `pageContext`: your existing code for `setSession`, `pageContext`, `guideHighlight` and `sessionExpired` keeps working beside it, untouched.
 
@@ -54,11 +51,53 @@ function DiscountForm() {
 }
 ```
 
-The other hooks: `useAgentRegion`, `useAgentRoute`, `useAgentFunction`, `useAgentLook`, `useAgentMessage`, `useAgentRedaction`, `usePageAgent`. A declaration lives as long as its component. Options may change on every render. Have a ref already? Pass it last. A region or picture without an element takes `null` there.
+The other hooks: `useAgentRegion`, `useAgentRoute`, `useAgentFunction`, `useAgentLook`, `useAgentMessage`, `useAgentRedaction`, `useAgentHarmless`, `usePageAgent`. A declaration lives as long as its component. Options may change on every render. Have a ref already? Pass it last. A region or picture without an element takes `null` there.
 
-## What you can declare
+## What is private
+
+The agent reads what your user sees, typed values included, whenever it takes a look. Mark what it must not have:
+
+```html
+<section data-agent-redact>…</section>
+```
+
+Nothing inside is read, and nothing inside can be used. In code, `agent.registerRedaction(element)` or `useAgentRedaction()` does the same.
+
+- **Always out of reach:** password and file fields, `autocomplete` of `current-password`, `new-password`, `one-time-code` or `cc-*`, fields whose name says that they hold a password, a card number or a one-time code, and what your user can't see: hidden, folded to nothing or pushed off the page. Text for screen readers is read.
+- **Hidden wherever they stand:** what looks like an API key, a session token or a card number. It catches what you forgot. Don't count on it: mark the part.
+- **A menu, tip or dialog that is drawn elsewhere on the page is not inside the part that opened it.** Mark it too.
+- `agent.snapshot()` returns exactly what the agent sees. Look at it on each kind of screen, and put it in your tests.
+- A part with `aria-busy="true"` reads as "still loading". Set it while you load, so that a zero isn't taken for an answer. After an action the agent waits for it, up to 8 seconds.
+
+## When your user is asked
+
+| What the agent uses | Your user is asked |
+|---|---|
+| Links that lead somewhere in your app, tabs, menus, what opens or closes a part, text fields, lists to choose from | Once per chat |
+| Submit buttons, buttons without a name or with a price, and those whose words or icon say that they save, send, delete, pay, import, cancel or sign out. Links that say that they delete, cancel or sign out, or that pay a sum they name | Every time |
+| Any other button, switches, ticks outside a form, a list to choose from in a table's row | The first time. They can allow that button for the rest of the chat: on every row of its list, but not on another record's page |
+
+It reads the words in English, Portuguese and Spanish. Say it yourself where they don't:
+
+- `data-agent-risk="confirm"` on an element, or around several, asks every time. **Put it on everything that saves or deletes and doesn't say so.**
+- `agent.registerHarmless(element)`, or `useAgentHarmless()` in React, says that nothing in there changes anything by itself: a filter, "Show details". Its buttons are then covered by the one permission per chat. It can't lower a submit button or one that says "Delete": [declare](#elements) those with `risk: "none"`. There is no attribute for it, because any HTML on your page could carry one, also a customer's. So don't use it around such HTML either.
+
+**Give every button a name.** One that is only an icon needs an `aria-label`, or the agent can't tell what it does. Outside production builds the console lists those without one.
+
+## Declaring
+
+Declare what the SDK can't know. What you declare replaces what it would find in the same place.
+
+| Declare | When |
+|---|---|
+| [An element](#elements) | It needs your own code to be used (a date picker, a map), a better name, or another risk |
+| [A list](#lists-tables-and-parts-of-the-page) | You have more rows than the page draws, or names the agent must not see |
+| [A route](#routes-functions-pictures-messages) | The agent should reach a screen from anywhere, not only where there is a link to it |
+| [A function](#routes-functions-pictures-messages) | Something no button does |
 
 Ids are lowercase letters, digits and dashes, at most 64. Use the same id as the element's guide anchor.
+
+**A save you didn't declare has no end the SDK can wait for.** It reads the page once that has been still for a second, 3 at most, and the agent is told to look there for how it went. So show the result on the page, in a `role="alert"` or `role="status"`. For a sure answer, give the button a `handlers.click` that returns the promise of your save.
 
 ### Elements
 
@@ -66,7 +105,7 @@ Ids are lowercase letters, digits and dashes, at most 64. Use the same id as the
 |---|---|
 | `label` | What the person sees it called. Confirmation cards use it, so keep it honest. |
 | `ops` | What the agent may do: `click fill select check clear focus scroll open`. Nothing by default. |
-| `risk` | `"confirm"` for anything that saves, sends, deletes, pays or publishes. The person approves it each time. |
+| `risk` | `"confirm"` for anything that saves, sends, deletes, pays or publishes. The person approves it each time. Left out, that holds for a submit button and for one whose words say so. |
 | `share: "value"` | Lets the agent read the current value, or whether it is checked. Otherwise it learns only that a field is filled. |
 | `role` | Read from the element when left out. |
 | `secret` | Never read, never used. |
@@ -103,7 +142,7 @@ The words of a `PageActionError` reach the agent. Throw one only when nothing wa
 <a href="/orders" data-guide="nav-orders" data-guide-label="Orders" data-agent-ops="click">Orders</a>
 ```
 
-Attributes count only for ids in `attributeIds`, a list in your code. Also read: `data-agent-risk`, `data-agent-share="value"`, `data-agent-secret`. A registration with the same id always wins. If two shown elements carry one id, the agent sees neither. **Register anything risky in code instead:** markup from a rich text field could carry a listed id.
+`data-guide` alone gives an element the SDK finds its id. To **declare** an element with attributes, its id must be in `attributeIds`, a list in your code. Also read: `data-agent-risk`, `data-agent-share="value"`, `data-agent-secret`. A registration with the same id always wins. If two shown elements carry one id, the agent sees neither. **Register anything risky in code instead:** markup from a rich text field could carry a listed id. In automatic mode `data-agent-risk="none"` does nothing.
 
 ### Lists, tables and parts of the page
 
@@ -139,7 +178,7 @@ agent.registerMessage(formError); // an inline error the agent may read while it
 ```
 
 - Parameters come from the model. Encode and check them as you would any user input.
-- Navigate with your router: a full page load loses the answer, and the agent is told the outcome is unknown.
+- Navigate with your router where you have one. When an action loads a new page, that page answers for it, if it has the SDK too.
 - `capture` returns a PNG, JPEG or WebP of at most 2 MB, without the elements in `redact`.
 - `messages: "page"` reads every shown `role="alert"` and `role="status"` instead of only the registered ones.
 
@@ -149,7 +188,7 @@ List the names in `events`, then call `agent.emitEvent("discount.saved", {code})
 
 ## The control bar
 
-While the agent works, a small bar says so and offers **Stop**. Change its words with `labels` (`active`, `stop`, `bar`) and its look with the CSS variables `--agent-bar-bottom`, `--agent-bar-color`, `--agent-bar-background` and `--agent-bar-accent`. To draw your own, set `controlBar: false`, show it when `onControl` says `active`, and call `agent.stop()` from its button. Name your bar and your chat panel in `ownUi`.
+While the agent works, a small bar says so and offers **Stop**. Change its words with `labels` (`active`, `stop`, `bar`) and its look with the CSS variables `--agent-bar-bottom`, `--agent-bar-color`, `--agent-bar-background` and `--agent-bar-accent`. To draw your own, set `controlBar: false`, show it when `onControl` says `active`, and call `agent.stop()` from its button. Name your bar, your chat panel and the button that opens it in `ownUi`.
 
 `onControl` also says when the chat asks to be opened (`open`) or minimized (`minimize`). `minimize` comes with **every** request your user should see happen, on any screen: only you know whether your chat covers the page, so you decide. Minimize it when it does, and ignore it when the chat sits beside the page:
 
@@ -162,14 +201,14 @@ onControl: ({open, minimize}) => {
 
 ## Safety
 
-- **Default deny.** What you don't declare does not exist for the agent. Requests carry ids, never selectors.
-- **Secrets are out of reach**, even when declared by mistake: password and file inputs, `autocomplete` of `current-password`, `new-password`, `one-time-code` or `cc-*`, and `secret: true`. A password field stays one after a "show password" button changes its type.
-- **Mark risk honestly.** A submit button without a `risk` is treated as `"confirm"`. Nothing can tell that a plain button deletes something: that is yours to say.
-- **Mark other people's text** with `untrusted: true`. A note can say "refund this order". It reduces the danger and does not remove it, so what really protects you is `risk: "confirm"` on the refund.
-- **Redact** with `data-agent-redact` (works anywhere), `redact: true` or `registerRedaction`.
+- **The agent reads what your user sees**, and other people may have written it: names, notes, messages. All of it is quoted to the model as data. That reduces the danger and does not remove it, so what really protects you is that your user is asked. Requests carry ids, never selectors.
+- **A button stays with its record.** Its id is a one-way hash of its name and of all that its row, entry or card holds, private parts included. When another record takes that place, the old id is gone, and nothing is pressed for it. A menu or a dialog belongs to the record whose button opened it, as long as that is sure. The other side of it: a button beside a number that changes all the time, a live price say, has a new id each time. [Declare](#elements) that one. And a button that stands in no row or entry has a new one once something else was pressed, chosen or ticked on the page, because it may be for another customer by then. What your user said yes to is what the question showed them: when the total beside a button is another one by then, the agent has to ask again.
+- **Secrets are out of reach**, even when declared by mistake: see [What is private](#what-is-private). A password field stays one after a "show password" button changes its type, or puts another field in its place; one in a web component does once somebody has typed in it. `secret: true`, or `data-agent-secret`, does the same for any field.
+- **Mark risk honestly.** A declared button without a `risk` counts as harmless, unless it submits a form or its words say that it saves, sends or deletes. In a declared list, mark other people's text with `untrusted: true`.
+- **Other people's HTML can't speak for you.** It can't name your button, nor make one harmless. What it can do is stand on the page and look like a part of it: clean it, as you do for your users.
 - **Old information is refused.** If the address (query and fragment included), the dialog or the target changed since the agent looked, nothing runs and it must look again.
 - **Your user is in charge.** Their click or key press during an action stops it, and so does Stop. After Stop, the agent can act again only once the chat takes control anew.
-- Links that leave your app, download or open a window are not followed, unless your own handler does it.
+- Links that leave your app, download or open a window are not followed, nor are forms sent to another site, unless your own handler does it.
 - Only messages from the chat's own window at its exact origin are heard.
 
 ### Dialogs and hidden parts
@@ -191,7 +230,7 @@ Pass `getDialog` to tell the agent the dialog's name; without it, it only learns
 
 A snapshot carries the path of the page (`route`), never the query or the fragment, which can hold private things. A one-way hash of the whole address (`address`) goes with it, so that what your user allowed on `/order?id=5` can't run on `/order?id=6`. It is made from the real location, also with `getRoute`. If the address stays the same while the record changes, put the record in the label of what saves it ("Refund order 1042") or in `getDialog`: a page's title is shown on the card, but not compared. If your app rewrites its query or fragment by itself, on every scroll say, the agent has to look again each time.
 
-Outside production builds the console warns about submit buttons without a risk, fields without a label, secret fields with ops, and `data-guide` or `data-agent-*` attributes outside your list. `agent.snapshot()` returns exactly what the agent would see: use it in your tests.
+Outside production builds the console warns about buttons and fields without a name, `data-agent-risk="none"`, submit buttons declared without a risk, secret fields with ops, and `data-agent-ops` or `data-agent-share` on ids outside your list.
 
 ## Options
 
@@ -199,13 +238,14 @@ Outside production builds the console warns about submit buttons without a risk,
 |---|---|
 | `iframe` or `getChatWindow` | The chat's iframe, or a function giving its window |
 | `chatOrigin` | Its exact origin, or a function when it is known later |
+| `automatic` | `false` leaves the agent only what you declare. On by default |
 | `attributeIds` | The ids attributes may declare |
 | `ops` | Narrows what the agent may ask at all, e.g. `["snapshot", "point"]` |
 | `events` | Names of the events you send |
-| `onPoint` | Shows your highlight; return `false` when it could not. Without it the agent can't point |
+| `onPoint` | Shows your own highlight; return `false` when it could not. Without it a plain frame is drawn: change its colour with `--agent-outline-color` |
 | `onPointEnd` | Takes your highlight away: the agent moved on, or the user stopped it |
 | `onControl`, `controlBar`, `labels`, `ownUi` | See [The control bar](#the-control-bar) |
-| `messages` | `"declared"` (default) or `"page"` |
+| `messages` | With `automatic: false`: `"declared"` (default) or `"page"`. Automatic mode reads every shown alert and status |
 | `getRoute`, `getTitle`, `getDialog` | Where the user is, when the address and title don't say it |
 | `dev` | Forces the warnings on or off |
 | `autoStart` | `false` waits for `agent.start()` |
@@ -217,6 +257,7 @@ Node 22 (`nvm use`), then `npm ci`.
 | Command | |
 |---|---|
 | `npm test` | Unit tests (at most 2 workers) |
+| `npm run test:browser` | What only a real browser can tell. Once before: `npx playwright install chromium` |
 | `npm run typecheck`, `npm run lint` | |
 | `npm run build`, `npm run pack` | `dist/` (ES modules and types), and the tarball |
 | `npm run demo`, `npm run demo:build` | The fixture shop in `demo/`: on port 5310, or built into `demo/dist` |

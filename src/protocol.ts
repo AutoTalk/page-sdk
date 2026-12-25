@@ -20,7 +20,10 @@ export const PAGE_ELEMENT_ROLES = [
 export type PageElementRole = (typeof PAGE_ELEMENT_ROLES)[number];
 export const PAGE_REGION_ROLES = ["table", "list", "form", "region"] as const;
 export type PageRegionRole = (typeof PAGE_REGION_ROLES)[number];
-export type PageRisk = "none" | "confirm";
+/** `unsure`: found on the page by itself, and nothing says what it does. The person is asked the first time. */
+export type PageRisk = "none" | "unsure" | "confirm";
+/** What a page's own code can say of a thing: it knows. */
+export type DeclaredRisk = Exclude<PageRisk, "unsure">;
 
 /**
  * The only error codes a page may answer with; anything else reads as `failed`. `failed` says that nothing was done;
@@ -38,6 +41,8 @@ export const PAGE_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const PAGE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 export const PAGE_EVENT_PATTERN = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 export const PAGE_PARAM_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]{0,31}$/;
+/** The region that asks for one part of a long page. */
+export const PAGE_PART_PATTERN = /^page-([1-9]\d?)$/;
 
 export const PAGE_TOOL_LIMITS = Object.freeze({
 	/** The page cuts its snapshot to this; the server refuses one over `snapshotHardBytes`. */
@@ -71,6 +76,18 @@ export const PAGE_TOOL_LIMITS = Object.freeze({
 	resultValue: 2000,
 	pointTitle: 120,
 	pointText: 500,
+	parts: 40,
+	partName: 80,
+	/** One part of the page, with what can be used in it. */
+	partBytes: 10 * 1024,
+	menuBytes: 3 * 1024,
+	menuLines: 60,
+	lines: 400,
+	pieces: 60,
+	piece: 1000,
+	places: 150,
+	place: 200,
+	include: 60,
 });
 const LIMITS = PAGE_TOOL_LIMITS;
 
@@ -84,8 +101,10 @@ export interface PageCapabilitiesMessage {
 	v: 1;
 	tabId: string;
 	ops: PageOp[];
+	/** The page lets the SDK find what is on it. */
+	automatic?: true;
 	routes: Array<{id: string; label: string; params: PageParam[]}>;
-	functions: Array<{name: string; label: string; description: string; params: PageParam[]; risk: PageRisk}>;
+	functions: Array<{name: string; label: string; description: string; params: PageParam[]; risk: DeclaredRisk}>;
 	looks: Array<{id: string; label: string}>;
 	events: string[];
 }
@@ -98,11 +117,14 @@ interface RequestBase {
 	v: 1;
 	requestId: string;
 	snapshotId?: string;
+	/** Asks for what the SDK finds by itself too. Without it only what is declared exists. */
+	automatic?: true;
 	/** Epoch ms. A request past it is never run. */
 	deadlineAt: number;
 }
 export type PageRequestMessage = RequestBase & (
-	| {op: "snapshot"; args: {region?: string; rows?: number}}
+	/** `include`: ids the answer must hold. `after`: a request that may have loaded this page. */
+	| {op: "snapshot"; args: {region?: string; rows?: number; include?: string[]; after?: string}}
 	| {op: "point"; target: string; args: {title?: string; text: string}}
 	| {op: "navigate"; target: string; args: {params: Record<string, string>}}
 	| {op: "fill"; args: {fields: Array<{target: string; value: string}>; confirmed?: true}}
@@ -120,7 +142,15 @@ export interface PageSnapshotElement {
 	id: string;
 	role: PageElementRole;
 	label: string;
-	/** Only for an element declared `share: "value"`. */
+	/** Found by the SDK: its label is text of the page, not the words of the page's developer. */
+	auto?: true;
+	/** Where it is: an index in the page's `places`. */
+	at?: number;
+	/** The same for the same button on other records of this screen. */
+	kind?: string;
+	/** Where the id alone doesn't say of which record it is: another one once that is another. */
+	same?: string;
+	/** Only for an element declared `share: "value"`, or found by the SDK. */
 	value?: string;
 	/** How many characters of `value` are left out at its end. */
 	valueMore?: number;
@@ -130,6 +160,10 @@ export interface PageSnapshotElement {
 	required?: boolean;
 	disabled?: boolean;
 	invalid?: boolean;
+	/** The menu or part it opens is open. */
+	expanded?: boolean;
+	/** A link to the screen the person is on. */
+	current?: boolean;
 	ops: PageElementOp[];
 	risk: PageRisk;
 	options?: PageElementOption[];
@@ -140,7 +174,7 @@ export interface PageSnapshotRow {
 	key: string;
 	cells: string[];
 	ops: PageElementOp[];
-	risk: PageRisk;
+	risk: DeclaredRisk;
 }
 export interface PageSnapshotRegion {
 	id: string;
@@ -153,6 +187,23 @@ export interface PageSnapshotRegion {
 	untrusted: boolean;
 	/** Only a region declared with `outline`. */
 	text?: string;
+}
+/** Text of the page, or the element or declared region that stands there. */
+export type PagePiece = string | {id: string};
+export type PageLine = PagePiece[];
+/** What the SDK read by itself: one part of the page, in its order. */
+export interface PageRead {
+	/** Which part this is, from 1. */
+	part: number;
+	/** What each part is about. */
+	parts: string[];
+	/** The page goes on after the last part. */
+	more: boolean;
+	/** The page's menus, in every reading. */
+	menu: PageLine[];
+	lines: PageLine[];
+	/** Where things are, in the page's words; see `at`. */
+	places: string[];
 }
 export interface PageSnapshotMessage {
 	role: "alert" | "status";
@@ -169,6 +220,7 @@ export interface PageSnapshot {
 	elements: PageSnapshotElement[];
 	messages: PageSnapshotMessage[];
 	regions: PageSnapshotRegion[];
+	page?: PageRead;
 }
 
 export interface PageResultMessage {
@@ -183,6 +235,8 @@ export interface PageResultMessage {
 	value?: string;
 	events?: string[];
 	route?: string;
+	/** Something was used, and no code of the page's says when that is over or whether it worked. */
+	untold?: true;
 	image?: Blob;
 }
 export interface PageControlMessage {
@@ -191,6 +245,8 @@ export interface PageControlMessage {
 	active: boolean;
 	open?: boolean;
 	minimize?: boolean;
+	/** The id a card is asking about, for the page to outline; null takes the outline away. */
+	mark?: string | null;
 }
 export interface PageStopMessage {
 	type: "pageStop";
@@ -272,7 +328,7 @@ function isMessage(value: unknown, type: string): PlainRecord | null {
 	return raw && raw.type === type && raw.v === PAGE_PROTOCOL_VERSION ? raw : null;
 }
 /** Anything but a literal "none" (or nothing at all) needs a confirmation: a malformed risk never lowers it. */
-function riskOf(value: unknown): PageRisk {
+function riskOf(value: unknown): DeclaredRisk {
 	return value === undefined || value === "none" ? "none" : "confirm";
 }
 /** Keeps the first entry of each id. */
@@ -290,12 +346,19 @@ function unique<T>(items: Array<T | null>, idOf: (item: T) => string): T[] {
 function cleanElement(value: unknown): PageSnapshotElement | null {
 	const raw = record(value);
 	if (!isId(raw.id)) return null;
+	const auto = raw.auto === true;
+	const kind = isToken(raw.kind) ? raw.kind : null;
 	const element: PageSnapshotElement = {
 		id: raw.id,
 		role: oneOf(PAGE_ELEMENT_ROLES, raw.role) ? raw.role : "group",
 		label: text(raw.label, LIMITS.label),
 		ops: pick(PAGE_ELEMENT_OPS, raw.ops),
-		risk: riskOf(raw.risk),
+		// A button is allowed for the chat by its kind: one that has none asks every time.
+		risk: raw.risk === "unsure" && auto && kind ? "unsure" : riskOf(raw.risk),
+		...(auto ? {auto: true as const} : {}),
+		...(auto && kind ? {kind} : {}),
+		...(auto && isToken(raw.same) ? {same: raw.same} : {}),
+		...(auto && typeof raw.at === "number" && Number.isInteger(raw.at) && raw.at >= 0 && raw.at < LIMITS.places ? {at: raw.at} : {}),
 	};
 	if (typeof raw.value === "string") {
 		// As long as what a request can type, so that all of it can be read before it is saved. A longer one says how much is missing.
@@ -304,7 +367,7 @@ function cleanElement(value: unknown): PageSnapshotElement | null {
 		const more = whole.length - element.value.length + (Number.isSafeInteger(raw.valueMore) && (raw.valueMore as number) > 0 ? raw.valueMore as number : 0);
 		if (more > 0) element.valueMore = more;
 	}
-	for (const flag of ["filled", "checked", "required", "disabled", "invalid"] as const) {
+	for (const flag of ["filled", "checked", "required", "disabled", "invalid", "expanded", "current"] as const) {
 		const set = raw[flag];
 		if (typeof set === "boolean") element[flag] = set;
 	}
@@ -351,11 +414,47 @@ function cleanRegion(value: unknown): PageSnapshotRegion | null {
 	return region;
 }
 
+/** Lines whose pieces are text, or name something the snapshot really has. */
+function cleanLines(value: unknown, max: number, known: ReadonlySet<string>): PageLine[] {
+	return list(value, max).map((line) => list(line, LIMITS.pieces).flatMap((piece): PagePiece[] => {
+		if (typeof piece === "string") {
+			const words = text(piece, LIMITS.piece);
+			return words ? [words] : [];
+		}
+		const {id} = record(piece);
+		return isId(id) && known.has(id) ? [{id}] : [];
+	})).filter((line) => line.length);
+}
+
+function cleanRead(value: unknown, known: ReadonlySet<string>): PageRead | null {
+	const raw = plainObject(value);
+	if (!raw) return null;
+	// By their place in the list, so an empty one stays.
+	const names = list(raw.parts, LIMITS.parts).map((name) => text(name, LIMITS.partName));
+	const parts = names.length ? names : [""];
+	return {
+		part: typeof raw.part === "number" && Number.isInteger(raw.part) && raw.part >= 1 && raw.part <= parts.length ? raw.part : 1,
+		parts,
+		more: raw.more === true,
+		menu: cleanLines(raw.menu, LIMITS.menuLines, known),
+		lines: cleanLines(raw.lines, LIMITS.lines, known),
+		places: list(raw.places, LIMITS.places).map((place) => text(place, LIMITS.place)),
+	};
+}
+
+/** The words that say where an element the SDK found is; empty when nothing does. */
+export function placeOf(snapshot: PageSnapshot, element: PageSnapshotElement): string {
+	return element.at === undefined ? "" : snapshot.page?.places[element.at] ?? "";
+}
+
 /** Every rule but the byte cap: the page cleans, then cuts with {@link fitPageSnapshot}. */
 export function shapePageSnapshot(value: unknown): PageSnapshot | null {
 	const raw = record(value);
 	const route = cleanPageRoute(raw.route);
 	if (!isToken(raw.snapshotId) || !route) return null;
+	const elements = unique(list(raw.elements, LIMITS.elements).map(cleanElement), (element) => element.id);
+	const regions = unique(list(raw.regions, LIMITS.regions).map(cleanRegion), (region) => region.id);
+	const page = cleanRead(raw.page, new Set([...elements, ...regions].map(({id}) => id)));
 	return {
 		snapshotId: raw.snapshotId,
 		route,
@@ -363,12 +462,13 @@ export function shapePageSnapshot(value: unknown): PageSnapshot | null {
 		title: text(raw.title, LIMITS.label),
 		dialog: text(raw.dialog, LIMITS.dialog) || null,
 		truncated: raw.truncated === true,
-		elements: unique(list(raw.elements, LIMITS.elements).map(cleanElement), (element) => element.id),
+		elements,
 		messages: list(raw.messages, LIMITS.messages).map((entry): PageSnapshotMessage => {
 			const message = record(entry);
 			return {role: message.role === "status" ? "status" : "alert", text: text(message.text, LIMITS.message)};
 		}).filter((message) => message.text),
-		regions: unique(list(raw.regions, LIMITS.regions).map(cleanRegion), (region) => region.id),
+		regions,
+		...(page ? {page} : {}),
 	};
 }
 
@@ -380,7 +480,8 @@ export function sanitizePageSnapshot(value: unknown): PageSnapshot | null {
 
 /**
  * Cuts a snapshot to `max` bytes and says so in `truncated`: rows first (from the longest region), then outlines, then
- * options, then elements and messages from the end. The page's own controls are what the agent needs most.
+ * options, then lines the SDK read (with what stands only there), then elements and messages from the end. The page's
+ * own controls are what the agent needs most.
  */
 export function fitPageSnapshot(snapshot: PageSnapshot, max: number = LIMITS.snapshotBytes): PageSnapshot {
 	let size = utf8Bytes(snapshot);
@@ -413,12 +514,32 @@ export function fitPageSnapshot(snapshot: PageSnapshot, max: number = LIMITS.sna
 		drop(element.options);
 		delete element.options;
 	}
+	if (fitted.page && size > max) {
+		const {page} = fitted;
+		const lines = [...page.lines];
+		const ids = (some: readonly PageLine[]) => some.flat().flatMap((piece) => typeof piece === "string" ? [] : [piece.id]);
+		const inMenu = new Set(ids(page.menu));
+		while (size > max && lines.length) {
+			const line = lines.pop()!;
+			drop(line);
+			for (const id of ids([line])) {
+				const index = inMenu.has(id) ? -1 : fitted.elements.findIndex((element) => element.id === id && element.auto);
+				if (index >= 0) drop(fitted.elements.splice(index, 1)[0]);
+			}
+		}
+		fitted.page = {...page, lines};
+	}
 	size = utf8Bytes(fitted);
 	while (size > max && fitted.elements.length) drop(fitted.elements.pop());
 	while (size > max && fitted.messages.length) drop(fitted.messages.pop());
 	while (size > max && fitted.regions.length) drop(fitted.regions.pop());
 	// The running size is an estimate: an empty array has no comma to free. Measure once more.
 	while (utf8Bytes(fitted) > max && fitted.elements.length) fitted.elements.pop();
+	if (fitted.page) {
+		// Nothing points at what was cut.
+		const known = new Set([...fitted.elements, ...fitted.regions].map(({id}) => id));
+		fitted.page = {...fitted.page, menu: cleanLines(fitted.page.menu, LIMITS.menuLines, known), lines: cleanLines(fitted.page.lines, LIMITS.lines, known)};
+	}
 	return fitted;
 }
 
@@ -441,6 +562,7 @@ export function sanitizePageCapabilities(value: unknown): PageCapabilitiesMessag
 		v: 1,
 		tabId: raw.tabId,
 		ops,
+		...(raw.automatic === true ? {automatic: true as const} : {}),
 		routes: unique(list(raw.routes, LIMITS.routes).map((entry) => {
 			const route = record(entry);
 			return isId(route.id) ? {id: route.id, label: text(route.label, LIMITS.label), params: cleanParams(route.params)} : null;
@@ -507,6 +629,7 @@ export function sanitizePageRequest(value: unknown): PageRequestMessage | null {
 		v: 1 as const,
 		requestId: raw.requestId,
 		...(raw.snapshotId !== undefined ? {snapshotId: raw.snapshotId} : {}),
+		...(raw.automatic === true ? {automatic: true as const} : {}),
 		deadlineAt: raw.deadlineAt,
 	};
 	// Only a literal true is a confirmation.
@@ -515,9 +638,13 @@ export function sanitizePageRequest(value: unknown): PageRequestMessage | null {
 		case "snapshot": {
 			if (args.region !== undefined && !isId(args.region)) return null;
 			if (args.rows !== undefined && (typeof args.rows !== "number" || !Number.isInteger(args.rows) || args.rows < 0)) return null;
+			if (args.include !== undefined && !(Array.isArray(args.include) && args.include.length <= LIMITS.include && args.include.every(isId))) return null;
+			if (args.after !== undefined && !isToken(args.after)) return null;
 			return {...base, op: "snapshot", args: {
 				...(args.region !== undefined ? {region: args.region} : {}),
 				...(args.rows !== undefined ? {rows: Math.min(args.rows, LIMITS.rows)} : {}),
+				...(args.include !== undefined ? {include: [...args.include as string[]]} : {}),
+				...(args.after !== undefined ? {after: args.after} : {}),
 			}};
 		}
 		case "point": {
@@ -591,6 +718,7 @@ export function sanitizePageResult(value: unknown): PageResultMessage | null {
 	if (Array.isArray(raw.events)) result.events = [...new Set(list(raw.events, LIMITS.events).filter(isEventName))];
 	const route = cleanPageRoute(raw.route);
 	if (route) result.route = route;
+	if (raw.untold === true) result.untold = true;
 	const image = cleanImage(raw.image);
 	if (image) result.image = image;
 	return result;
@@ -605,6 +733,7 @@ export function sanitizePageControl(value: unknown): PageControlMessage | null {
 		active: raw.active,
 		...(typeof raw.open === "boolean" ? {open: raw.open} : {}),
 		...(typeof raw.minimize === "boolean" ? {minimize: raw.minimize} : {}),
+		...(raw.mark === null || isId(raw.mark) ? {mark: raw.mark} : {}),
 	};
 }
 
@@ -619,14 +748,14 @@ type Body<T> = Omit<T, "type" | "v">;
 export function pageCapabilitiesMessage(body: Body<PageCapabilitiesMessage>): PageCapabilitiesMessage | null {
 	return sanitizePageCapabilities({...body, type: "pageCapabilities", v: 1});
 }
-export function pageRequestMessage(body: {requestId: string; op: PageOp; target?: string | PageRowTarget; args?: object; snapshotId?: string; deadlineAt: number}): PageRequestMessage | null {
+export function pageRequestMessage(body: {requestId: string; op: PageOp; target?: string | PageRowTarget; args?: object; snapshotId?: string; automatic?: true; deadlineAt: number}): PageRequestMessage | null {
 	return sanitizePageRequest({...body, type: "pageRequest", v: 1});
 }
 export function pageResultMessage(body: Omit<Body<PageResultMessage>, "value"> & {value?: unknown}): PageResultMessage | null {
 	return sanitizePageResult({...body, type: "pageResult", v: 1});
 }
 export function pageControlMessage(body: Body<PageControlMessage>): PageControlMessage {
-	return {type: "pageControl", v: 1, active: body.active, ...(body.open !== undefined ? {open: body.open} : {}), ...(body.minimize !== undefined ? {minimize: body.minimize} : {})};
+	return {type: "pageControl", v: 1, active: body.active, ...(body.open !== undefined ? {open: body.open} : {}), ...(body.minimize !== undefined ? {minimize: body.minimize} : {}), ...(body.mark !== undefined ? {mark: body.mark} : {})};
 }
 export function pageStopMessage(): PageStopMessage {
 	return {type: "pageStop", v: 1};

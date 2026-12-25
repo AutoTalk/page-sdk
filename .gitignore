@@ -5,3 +5,5 @@ demo/dist/
 
 # Local npm credentials.
 .npmrc
+test-results/
+playwright-report/

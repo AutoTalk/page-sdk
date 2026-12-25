@@ -432,7 +432,7 @@
 			"functions": [
 				{
 					"name": "a",
-					"label": " Ex‮port\u0000​ ",
+					"label": " Ex\u202eport\u0000\u200b ",
 					"description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
 					"risk": "none"
 				}
@@ -582,6 +582,97 @@
 		}
 	},
 	{
+		"name": "pageCapabilities: automatic",
+		"kind": "pageCapabilities",
+		"input": {
+			"type": "pageCapabilities",
+			"v": 1,
+			"tabId": "t",
+			"ops": [
+				"snapshot"
+			],
+			"automatic": true
+		},
+		"expected": {
+			"type": "pageCapabilities",
+			"v": 1,
+			"tabId": "t",
+			"ops": [
+				"snapshot"
+			],
+			"routes": [],
+			"functions": [],
+			"looks": [],
+			"events": [],
+			"automatic": true
+		}
+	},
+	{
+		"name": "pageCapabilities: automatic only when literally true",
+		"kind": "pageCapabilities",
+		"input": {
+			"type": "pageCapabilities",
+			"v": 1,
+			"tabId": "t",
+			"ops": [
+				"snapshot"
+			],
+			"automatic": "true"
+		},
+		"expected": {
+			"type": "pageCapabilities",
+			"v": 1,
+			"tabId": "t",
+			"ops": [
+				"snapshot"
+			],
+			"routes": [],
+			"functions": [],
+			"looks": [],
+			"events": []
+		}
+	},
+	{
+		"name": "pageCapabilities: a function's risk is never unsure",
+		"kind": "pageCapabilities",
+		"input": {
+			"type": "pageCapabilities",
+			"v": 1,
+			"tabId": "t",
+			"ops": [
+				"snapshot"
+			],
+			"functions": [
+				{
+					"name": "f",
+					"label": "F",
+					"description": "",
+					"risk": "unsure"
+				}
+			]
+		},
+		"expected": {
+			"type": "pageCapabilities",
+			"v": 1,
+			"tabId": "t",
+			"ops": [
+				"snapshot"
+			],
+			"routes": [],
+			"functions": [
+				{
+					"name": "f",
+					"label": "F",
+					"description": "",
+					"params": [],
+					"risk": "confirm"
+				}
+			],
+			"looks": [],
+			"events": []
+		}
+	},
+	{
 		"name": "pageRequest: snapshot",
 		"kind": "pageRequest",
 		"input": {
@@ -719,7 +810,7 @@
 			"op": "point",
 			"target": "discount-save",
 			"args": {
-				"text": "⁦aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+				"text": "\u2066aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 			}
 		},
 		"expected": {
@@ -950,7 +1041,7 @@
 				"fields": [
 					{
 						"target": "discount-code",
-						"value": " WIN‮TER\n5\u0007 "
+						"value": " WIN\u202eTER\n5\u0007 "
 					}
 				]
 			}
@@ -984,7 +1075,7 @@
 				"fields": [
 					{
 						"target": "a",
-						"value": "WIN󠁲󠁥󠁦󠁵󠁮󠁤"
+						"value": "WIN\udb40\udc72\udb40\udc65\udb40\udc66\udb40\udc75\udb40\udc6e\udb40\udc64"
 					}
 				]
 			}
@@ -1350,7 +1441,7 @@
 			"op": "act",
 			"target": {
 				"region": "orders",
-				"rowKey": " o_1042​",
+				"rowKey": " o_1042\u200b",
 				"index": 3
 			},
 			"args": {
@@ -1721,6 +1812,368 @@
 		"expected": null
 	},
 	{
+		"name": "pageRequest: automatic snapshot with what it must hold",
+		"kind": "pageRequest",
+		"input": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "snapshot",
+			"automatic": true,
+			"args": {
+				"region": "page-2",
+				"include": [
+					"a",
+					"b-1"
+				],
+				"after": "r_0"
+			}
+		},
+		"expected": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "snapshot",
+			"automatic": true,
+			"args": {
+				"region": "page-2",
+				"include": [
+					"a",
+					"b-1"
+				],
+				"after": "r_0"
+			}
+		}
+	},
+	{
+		"name": "pageRequest: automatic only when literally true",
+		"kind": "pageRequest",
+		"input": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "act",
+			"automatic": 1,
+			"target": "a",
+			"args": {
+				"op": "click"
+			}
+		},
+		"expected": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "act",
+			"target": "a",
+			"args": {
+				"op": "click"
+			}
+		}
+	},
+	{
+		"name": "pageRequest: automatic act",
+		"kind": "pageRequest",
+		"input": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "act",
+			"automatic": true,
+			"target": "p3x9k2ab",
+			"args": {
+				"op": "click"
+			}
+		},
+		"expected": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "act",
+			"automatic": true,
+			"target": "p3x9k2ab",
+			"args": {
+				"op": "click"
+			}
+		}
+	},
+	{
+		"name": "pageRequest: include that is not a list",
+		"kind": "pageRequest",
+		"input": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "snapshot",
+			"args": {
+				"include": "a"
+			}
+		},
+		"expected": null
+	},
+	{
+		"name": "pageRequest: include with a bad id",
+		"kind": "pageRequest",
+		"input": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "snapshot",
+			"args": {
+				"include": [
+					"a",
+					"Bad Id"
+				]
+			}
+		},
+		"expected": null
+	},
+	{
+		"name": "pageRequest: include of 60",
+		"kind": "pageRequest",
+		"input": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "snapshot",
+			"args": {
+				"include": [
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a"
+				]
+			}
+		},
+		"expected": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "snapshot",
+			"args": {
+				"include": [
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a"
+				]
+			}
+		}
+	},
+	{
+		"name": "pageRequest: include of 61",
+		"kind": "pageRequest",
+		"input": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "snapshot",
+			"args": {
+				"include": [
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a",
+					"a"
+				]
+			}
+		},
+		"expected": null
+	},
+	{
+		"name": "pageRequest: after that is not a token",
+		"kind": "pageRequest",
+		"input": {
+			"type": "pageRequest",
+			"v": 1,
+			"requestId": "r_1",
+			"deadlineAt": 1,
+			"op": "snapshot",
+			"args": {
+				"after": "a b"
+			}
+		},
+		"expected": null
+	},
+	{
 		"name": "snapshot: complete, query and fragment dropped",
 		"kind": "snapshot",
 		"input": {
@@ -1967,7 +2420,7 @@
 		"input": {
 			"snapshotId": "s_1",
 			"route": "/order",
-			"address": "k3f9󠁁"
+			"address": "k3f9\udb40\udc41"
 		},
 		"expected": {
 			"snapshotId": "s_1",
@@ -2076,7 +2529,7 @@
 		"input": {
 			"snapshotId": "s_1",
 			"route": "/",
-			"dialog": " ​ "
+			"dialog": " \u200b "
 		},
 		"expected": {
 			"snapshotId": "s_1",
@@ -2114,7 +2567,7 @@
 		"input": {
 			"snapshotId": "s_1",
 			"route": "/",
-			"title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀"
+			"title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"
 		},
 		"expected": {
 			"snapshotId": "s_1",
@@ -2418,7 +2871,7 @@
 				{
 					"id": "a",
 					"role": "textbox",
-					"label": "Save‮\u0007 dis\ncount﻿",
+					"label": "Save\u202e\u0007 dis\ncount\ufeff",
 					"ops": [],
 					"risk": "none"
 				}
@@ -2448,20 +2901,20 @@
 		"kind": "snapshot",
 		"input": {
 			"snapshotId": "s_1",
-			"route": "/a󠁲󠁥󠁦󠁵󠁮󠁤",
-			"title": "󠀁Shop󠁲󠁥󠁦󠁵󠁮󠁤󠁿",
-			"dialog": "󠁲󠁥󠁦󠁵󠁮󠁤",
+			"route": "/a\udb40\udc72\udb40\udc65\udb40\udc66\udb40\udc75\udb40\udc6e\udb40\udc64",
+			"title": "\udb40\udc01Shop\udb40\udc72\udb40\udc65\udb40\udc66\udb40\udc75\udb40\udc6e\udb40\udc64\udb40\udc7f",
+			"dialog": "\udb40\udc72\udb40\udc65\udb40\udc66\udb40\udc75\udb40\udc6e\udb40\udc64",
 			"elements": [
 				{
 					"id": "a",
 					"role": "textbox",
-					"label": "Sa󠁲󠁥󠁦󠁵󠁮󠁤ve 😀",
-					"value": "󠀀x󠿿󡀀",
+					"label": "Sa\udb40\udc72\udb40\udc65\udb40\udc66\udb40\udc75\udb40\udc6e\udb40\udc64ve \ud83d\ude00",
+					"value": "\udb40\udc00x\udb43\udfff\udb44\udc00",
 					"ops": [],
 					"risk": "none"
 				},
 				{
-					"id": "b󠁲󠁥󠁦󠁵󠁮󠁤",
+					"id": "b\udb40\udc72\udb40\udc65\udb40\udc66\udb40\udc75\udb40\udc6e\udb40\udc64",
 					"role": "button",
 					"label": "B",
 					"ops": [],
@@ -2471,7 +2924,7 @@
 			"messages": [
 				{
 					"role": "alert",
-					"text": "󠁲󠁥󠁦󠁵󠁮󠁤"
+					"text": "\udb40\udc72\udb40\udc65\udb40\udc66\udb40\udc75\udb40\udc6e\udb40\udc64"
 				}
 			]
 		},
@@ -2485,8 +2938,8 @@
 				{
 					"id": "a",
 					"role": "textbox",
-					"label": "Save 😀",
-					"value": "x󡀀",
+					"label": "Save \ud83d\ude00",
+					"value": "x\udb44\udc00",
 					"ops": [],
 					"risk": "none"
 				}
@@ -2501,7 +2954,7 @@
 		"input": {
 			"snapshotId": "s_1",
 			"route": "/",
-			"title": "󠁲󠁥󠁦󠁵󠁮󠁤aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+			"title": "\udb40\udc72\udb40\udc65\udb40\udc66\udb40\udc75\udb40\udc6e\udb40\udc64aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 		},
 		"expected": {
 			"snapshotId": "s_1",
@@ -6809,6 +7262,4353 @@
 		}
 	},
 	{
+		"name": "snapshot: automatic, complete",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"elements": [
+				{
+					"id": "nav-orders",
+					"role": "link",
+					"label": "Orders",
+					"ops": [
+						"open"
+					],
+					"risk": "none",
+					"auto": true,
+					"current": true
+				},
+				{
+					"id": "p3x9k2ab",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm",
+					"auto": true,
+					"at": 0,
+					"kind": "b_1"
+				}
+			],
+			"page": {
+				"part": 2,
+				"parts": [
+					"Orders",
+					"Recent payments"
+				],
+				"more": true,
+				"menu": [
+					[
+						{
+							"id": "nav-orders"
+						}
+					]
+				],
+				"lines": [
+					[
+						"# Recent payments"
+					],
+					[
+						"Ana Souza | 12 Nov |",
+						{
+							"id": "p3x9k2ab"
+						}
+					]
+				],
+				"places": [
+					"Ana Souza | 12 Nov"
+				]
+			}
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "nav-orders",
+					"role": "link",
+					"label": "Orders",
+					"ops": [
+						"open"
+					],
+					"risk": "none",
+					"auto": true,
+					"current": true
+				},
+				{
+					"id": "p3x9k2ab",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm",
+					"auto": true,
+					"at": 0,
+					"kind": "b_1"
+				}
+			],
+			"messages": [],
+			"regions": [],
+			"page": {
+				"part": 2,
+				"parts": [
+					"Orders",
+					"Recent payments"
+				],
+				"more": true,
+				"menu": [
+					[
+						{
+							"id": "nav-orders"
+						}
+					]
+				],
+				"lines": [
+					[
+						"# Recent payments"
+					],
+					[
+						"Ana Souza | 12 Nov |",
+						{
+							"id": "p3x9k2ab"
+						}
+					]
+				],
+				"places": [
+					"Ana Souza | 12 Nov"
+				]
+			}
+		}
+	},
+	{
+		"name": "snapshot: an unexplained button found by the SDK is unsure",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "unsure",
+					"auto": true,
+					"kind": "b_1"
+				}
+			]
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "unsure",
+					"auto": true,
+					"kind": "b_1"
+				}
+			],
+			"messages": [],
+			"regions": []
+		}
+	},
+	{
+		"name": "snapshot: unsure without a kind asks every time",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "unsure",
+					"auto": true
+				}
+			]
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm",
+					"auto": true
+				}
+			],
+			"messages": [],
+			"regions": []
+		}
+	},
+	{
+		"name": "snapshot: unsure on a declared element asks every time",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "unsure",
+					"kind": "b_1"
+				}
+			]
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm"
+				}
+			],
+			"messages": [],
+			"regions": []
+		}
+	},
+	{
+		"name": "snapshot: unsure on a row asks every time",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"regions": [
+				{
+					"id": "r",
+					"rows": [
+						{
+							"key": "1",
+							"cells": [],
+							"ops": [
+								"open"
+							],
+							"risk": "unsure"
+						}
+					]
+				}
+			]
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [],
+			"messages": [],
+			"regions": [
+				{
+					"id": "r",
+					"role": "region",
+					"label": "",
+					"columns": [],
+					"untrusted": false,
+					"rows": [
+						{
+							"key": "1",
+							"cells": [],
+							"ops": [
+								"open"
+							],
+							"risk": "confirm"
+						}
+					]
+				}
+			]
+		}
+	},
+	{
+		"name": "snapshot: auto only when literally true, its keys only with it",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"auto": "yes",
+					"at": 0,
+					"kind": "b_1"
+				}
+			]
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none"
+				}
+			],
+			"messages": [],
+			"regions": []
+		}
+	},
+	{
+		"name": "snapshot: kind that is not a token, place that is not a number left out",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"auto": true,
+					"at": "0",
+					"kind": "b 1"
+				},
+				{
+					"id": "b",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"auto": true,
+					"at": -1
+				},
+				{
+					"id": "c",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"auto": true,
+					"at": 150
+				},
+				{
+					"id": "d",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"auto": true,
+					"at": 1.5
+				}
+			]
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"auto": true
+				},
+				{
+					"id": "b",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"auto": true
+				},
+				{
+					"id": "c",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"auto": true
+				},
+				{
+					"id": "d",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"auto": true
+				}
+			],
+			"messages": [],
+			"regions": []
+		}
+	},
+	{
+		"name": "snapshot: the token of a found element's record is kept",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"elements": [
+				{
+					"id": "code",
+					"auto": true,
+					"role": "textbox",
+					"label": "Code",
+					"ops": [
+						"fill"
+					],
+					"risk": "none",
+					"same": "k2w9x3ab"
+				}
+			]
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "code",
+					"role": "textbox",
+					"label": "Code",
+					"ops": [
+						"fill"
+					],
+					"risk": "none",
+					"auto": true,
+					"same": "k2w9x3ab"
+				}
+			],
+			"messages": [],
+			"regions": []
+		}
+	},
+	{
+		"name": "snapshot: no such token from a declared element, nor one that is none",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"elements": [
+				{
+					"id": "code",
+					"auto": false,
+					"role": "textbox",
+					"label": "Code",
+					"ops": [
+						"fill"
+					],
+					"risk": "none",
+					"same": "k2w9x3ab"
+				},
+				{
+					"id": "note",
+					"auto": true,
+					"role": "textbox",
+					"label": "Code",
+					"ops": [
+						"fill"
+					],
+					"risk": "none",
+					"same": "not a token"
+				}
+			]
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "code",
+					"role": "textbox",
+					"label": "Code",
+					"ops": [
+						"fill"
+					],
+					"risk": "none"
+				},
+				{
+					"id": "note",
+					"role": "textbox",
+					"label": "Code",
+					"ops": [
+						"fill"
+					],
+					"risk": "none",
+					"auto": true
+				}
+			],
+			"messages": [],
+			"regions": []
+		}
+	},
+	{
+		"name": "snapshot: expanded and current",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"expanded": false,
+					"current": true
+				},
+				{
+					"id": "b",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"expanded": "true",
+					"current": 1
+				}
+			]
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"expanded": false,
+					"current": true
+				},
+				{
+					"id": "b",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none"
+				}
+			],
+			"messages": [],
+			"regions": []
+		}
+	},
+	{
+		"name": "snapshot: page of the wrong type left out",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"page": [
+				"x"
+			]
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [],
+			"messages": [],
+			"regions": []
+		}
+	},
+	{
+		"name": "snapshot: page with nothing in it",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"page": {}
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [],
+			"messages": [],
+			"regions": [],
+			"page": {
+				"part": 1,
+				"parts": [
+					""
+				],
+				"more": false,
+				"menu": [],
+				"lines": [],
+				"places": []
+			}
+		}
+	},
+	{
+		"name": "snapshot: page part out of range is the first",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"page": {
+				"part": 3,
+				"parts": [
+					"A",
+					"B"
+				]
+			}
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [],
+			"messages": [],
+			"regions": [],
+			"page": {
+				"part": 1,
+				"parts": [
+					"A",
+					"B"
+				],
+				"more": false,
+				"menu": [],
+				"lines": [],
+				"places": []
+			}
+		}
+	},
+	{
+		"name": "snapshot: page part of the wrong type is the first, more only when literally true",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"page": {
+				"part": "2",
+				"parts": [
+					"A",
+					"B"
+				],
+				"more": 1
+			}
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [],
+			"messages": [],
+			"regions": [],
+			"page": {
+				"part": 1,
+				"parts": [
+					"A",
+					"B"
+				],
+				"more": false,
+				"menu": [],
+				"lines": [],
+				"places": []
+			}
+		}
+	},
+	{
+		"name": "snapshot: 41 parts cut to 40, a name to 80, one of the wrong type kept as empty",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"page": {
+				"part": 41,
+				"parts": [
+					5,
+					"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n"
+				]
+			}
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [],
+			"messages": [],
+			"regions": [],
+			"page": {
+				"part": 1,
+				"parts": [
+					"",
+					"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n",
+					"n"
+				],
+				"more": false,
+				"menu": [],
+				"lines": [],
+				"places": []
+			}
+		}
+	},
+	{
+		"name": "snapshot: a piece must name something of the snapshot",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"auto": true
+				}
+			],
+			"regions": [
+				{
+					"id": "orders",
+					"label": "Orders"
+				}
+			],
+			"page": {
+				"parts": [
+					"A"
+				],
+				"lines": [
+					[
+						"one",
+						{
+							"id": "a"
+						},
+						{
+							"id": "gone"
+						},
+						{
+							"id": "orders"
+						},
+						{
+							"id": "Bad Id"
+						},
+						5,
+						null
+					],
+					[
+						{
+							"id": "gone"
+						}
+					],
+					[],
+					"text"
+				]
+			}
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "Delete",
+					"ops": [
+						"click"
+					],
+					"risk": "none",
+					"auto": true
+				}
+			],
+			"messages": [],
+			"regions": [
+				{
+					"id": "orders",
+					"role": "region",
+					"label": "Orders",
+					"columns": [],
+					"rows": [],
+					"untrusted": false
+				}
+			],
+			"page": {
+				"part": 1,
+				"parts": [
+					"A"
+				],
+				"more": false,
+				"menu": [],
+				"lines": [
+					[
+						"one",
+						{
+							"id": "a"
+						},
+						{
+							"id": "orders"
+						}
+					]
+				],
+				"places": []
+			}
+		}
+	},
+	{
+		"name": "snapshot: page text cleaned and cut to 1000, empty pieces and lines dropped",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"page": {
+				"parts": [
+					"A"
+				],
+				"lines": [
+					[
+						"a\nb\u202ec",
+						" \u200b "
+					],
+					[
+						"\t"
+					],
+					[
+						"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+					]
+				]
+			}
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [],
+			"messages": [],
+			"regions": [],
+			"page": {
+				"part": 1,
+				"parts": [
+					"A"
+				],
+				"more": false,
+				"menu": [],
+				"lines": [
+					[
+						"a bc"
+					],
+					[
+						"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+					]
+				],
+				"places": []
+			}
+		}
+	},
+	{
+		"name": "snapshot: 401 lines cut to 400, 61 pieces to 60",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"page": {
+				"parts": [
+					"A"
+				],
+				"lines": [
+					[
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					]
+				]
+			}
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [],
+			"messages": [],
+			"regions": [],
+			"page": {
+				"part": 1,
+				"parts": [
+					"A"
+				],
+				"more": false,
+				"menu": [],
+				"lines": [
+					[
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p",
+						"p"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					],
+					[
+						"l"
+					]
+				],
+				"places": []
+			}
+		}
+	},
+	{
+		"name": "snapshot: 61 menu lines cut to 60",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"page": {
+				"parts": [
+					"A"
+				],
+				"menu": [
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					]
+				]
+			}
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [],
+			"messages": [],
+			"regions": [],
+			"page": {
+				"part": 1,
+				"parts": [
+					"A"
+				],
+				"more": false,
+				"menu": [
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					],
+					[
+						"m"
+					]
+				],
+				"lines": [],
+				"places": []
+			}
+		}
+	},
+	{
+		"name": "snapshot: places keep their positions, cut to 200",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"page": {
+				"parts": [
+					"A"
+				],
+				"places": [
+					"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+					5,
+					" b "
+				]
+			}
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [],
+			"messages": [],
+			"regions": [],
+			"page": {
+				"part": 1,
+				"parts": [
+					"A"
+				],
+				"more": false,
+				"menu": [],
+				"lines": [],
+				"places": [
+					"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+					"",
+					"b"
+				]
+			}
+		}
+	},
+	{
+		"name": "snapshot: 151 places cut to 150",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"page": {
+				"parts": [
+					"A"
+				],
+				"places": [
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p"
+				]
+			}
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/",
+			"title": "",
+			"dialog": null,
+			"truncated": false,
+			"elements": [],
+			"messages": [],
+			"regions": [],
+			"page": {
+				"part": 1,
+				"parts": [
+					"A"
+				],
+				"more": false,
+				"menu": [],
+				"lines": [],
+				"places": [
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p",
+					"p"
+				]
+			}
+		}
+	},
+	{
 		"name": "pageResult: done, with a snapshot",
 		"kind": "pageResult",
 		"input": {
@@ -6944,7 +11744,7 @@
 			"requestId": "req_1",
 			"ok": false,
 			"error": "unknown_outcome",
-			"reason": "Out of time󠁲󠁥󠁦󠁵󠁮󠁤",
+			"reason": "Out of time\udb40\udc72\udb40\udc65\udb40\udc66\udb40\udc75\udb40\udc6e\udb40\udc64",
 			"snapshot": {
 				"snapshotId": "s_1",
 				"route": "/order",
@@ -6996,7 +11796,7 @@
 			"requestId": "req_1",
 			"ok": false,
 			"error": "value_rejected",
-			"reason": "‮aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+			"reason": "\u202eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 		},
 		"expected": {
 			"type": "pageResult",
@@ -7451,6 +12251,41 @@
 		}
 	},
 	{
+		"name": "pageResult: used, and nobody but the page can say how it went",
+		"kind": "pageResult",
+		"input": {
+			"type": "pageResult",
+			"v": 1,
+			"requestId": "req_1",
+			"ok": true,
+			"untold": true
+		},
+		"expected": {
+			"type": "pageResult",
+			"v": 1,
+			"requestId": "req_1",
+			"ok": true,
+			"untold": true
+		}
+	},
+	{
+		"name": "pageResult: untold of another type left out",
+		"kind": "pageResult",
+		"input": {
+			"type": "pageResult",
+			"v": 1,
+			"requestId": "req_1",
+			"ok": true,
+			"untold": "true"
+		},
+		"expected": {
+			"type": "pageResult",
+			"v": 1,
+			"requestId": "req_1",
+			"ok": true
+		}
+	},
+	{
 		"name": "pageResult: image that is not a Blob left out",
 		"kind": "pageResult",
 		"input": {
@@ -7608,6 +12443,53 @@
 			}
 		},
 		"expected": null
+	},
+	{
+		"name": "pageControl: mark",
+		"kind": "pageControl",
+		"input": {
+			"type": "pageControl",
+			"v": 1,
+			"active": false,
+			"mark": "p3x9k2ab"
+		},
+		"expected": {
+			"type": "pageControl",
+			"v": 1,
+			"active": false,
+			"mark": "p3x9k2ab"
+		}
+	},
+	{
+		"name": "pageControl: mark taken away",
+		"kind": "pageControl",
+		"input": {
+			"type": "pageControl",
+			"v": 1,
+			"active": false,
+			"mark": null
+		},
+		"expected": {
+			"type": "pageControl",
+			"v": 1,
+			"active": false,
+			"mark": null
+		}
+	},
+	{
+		"name": "pageControl: mark that is not an id left out",
+		"kind": "pageControl",
+		"input": {
+			"type": "pageControl",
+			"v": 1,
+			"active": false,
+			"mark": "Bad Id"
+		},
+		"expected": {
+			"type": "pageControl",
+			"v": 1,
+			"active": false
+		}
 	},
 	{
 		"name": "pageStop: plain",

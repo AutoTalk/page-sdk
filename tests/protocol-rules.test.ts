@@ -65,7 +65,7 @@ describe("capabilities", () => {
 		expect(page.sent).toEqual([]);
 		page.say({type: "widgetReady"});
 		await flush();
-		expect(page.messages("pageCapabilities")).toEqual([{type: "pageCapabilities", v: 1, tabId: page.agent.tabId, ops: ["snapshot", "point", "fill", "act"], routes: [], functions: [], looks: [], events: ["saved"]}]);
+		expect(page.messages("pageCapabilities")).toEqual([{type: "pageCapabilities", v: 1, tabId: page.agent.tabId, ops: ["snapshot", "point", "fill", "act"], automatic: true, routes: [], functions: [], looks: [], events: ["saved"]}]);
 
 		const route = {label: "Orders", params: [{name: "page", label: "Page", type: "number" as const}], navigate: () => {}};
 		const unregister = page.agent.registerRoute("orders", () => route);

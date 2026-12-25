@@ -65,6 +65,15 @@ describe("native controls", () => {
 	});
 });
 
+it("a press that no code of the page's answers for is told as one: a fill, a handler's and a move to a field are not", async () => {
+	const page = openPage(`<button id="plain" type="button">Refund</button><button id="own" type="button">Export</button><input id="f">`);
+	page.agent.registerElement("plain", page.$("#plain"), {label: "Refund", ops: ["click", "focus"]});
+	page.agent.registerElement("own", page.$("#own"), {label: "Export", ops: ["click"], handlers: {click: () => {}}});
+	page.agent.registerElement("f", page.$("#f"), {label: "Note", ops: ["fill"]});
+	expect(await page.act("plain", {op: "click"})).toMatchObject({ok: true, untold: true});
+	for (const result of [await page.act("own", {op: "click"}), await page.act("plain", {op: "focus"}), await page.fill({f: "x"}), await page.act("plain", {op: "select"})]) expect(result).not.toHaveProperty("untold");
+});
+
 describe("handlers", () => {
 	it("get the element and the value, and may refuse in their own words", async () => {
 		const page = openPage(`<div id="w">x</div>`);

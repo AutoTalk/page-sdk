@@ -122,6 +122,14 @@ export function useAgentRedaction<E extends Element = HTMLElement>(ref?: RefObje
 	return used;
 }
 
+/** Says that nothing inside changes anything by itself, so that no button in it asks on its own: see `registerHarmless`. */
+export function useAgentHarmless<E extends Element = HTMLElement>(ref?: RefObject<E | null>): RefObject<E | null> {
+	const own = useRef<E>(null);
+	const used = ref ?? own;
+	useRegistration("harmless", null, (agent) => agent.registerHarmless(used));
+	return used;
+}
+
 /** What the chat was told about a route or function changed (a language switch): tell it again. */
 function useAnnouncedChange(told: unknown[]): void {
 	const agent = usePageAgent();
