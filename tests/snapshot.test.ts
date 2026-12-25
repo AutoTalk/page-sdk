@@ -31,7 +31,7 @@ describe("elements", () => {
 		expect((await page.look()).elements).toEqual([
 			{id: "store", role: "combobox", label: "Store", ops: ["select"], risk: "none", value: "st_102", required: true, options: [{value: "st_102", label: "Downtown store"}]},
 			{id: "percent", role: "spinbutton", label: "Percent", ops: ["fill"], risk: "none", value: "5", invalid: true, min: 1, max: 90},
-			{id: "go", role: "button", label: "Go", ops: ["click"], risk: "confirm", disabled: true},
+			{id: "go", role: "button", label: "Go", ops: ["click"], risk: "confirm", ask: "important", disabled: true},
 		]);
 	});
 

@@ -8,16 +8,17 @@ import {
 } from "./dom.js";
 import {
 	cleanPageString, fitPageSnapshot, PAGE_PART_PATTERN, PAGE_TOOL_LIMITS as LIMITS, shapePageSnapshot, utf8Bytes,
-	type DeclaredRisk, type PageElementOp, type PageElementRole, type PageLine, type PageRisk, type PageSnapshot, type PageSnapshotElement,
+	type DeclaredRisk, type PageAsks, type PageElementOp, type PageElementRole, type PageLine, type PageRisk, type PageSnapshot, type PageSnapshotElement,
 } from "./protocol.js";
 import {isWithheld, wordsIn} from "./names.js";
-import {all, attr, boxOf, contains, first, has, nearest, parentOf, styleOf, tagOf, titleOf, upFrom, windowOf} from "./nodes.js";
+import {all, attr, boxOf, contains, first, has, is, nearest, parentOf, styleOf, tagOf, titleOf, upFrom, windowOf} from "./nodes.js";
 import {hideSecrets} from "./secretText.js";
 import {Holdings, seedNumbers} from "./holdings.js";
 import {Living} from "./living.js";
-import {Openers} from "./openers.js";
+import {ASKS_DEFAULT, strictest} from "./asking.js";
+import {LAYERS, Openers, type AskWord} from "./openers.js";
 import {tellAround} from "./teller.js";
-import {opsOf, riskOf} from "./risk.js";
+import {isMarkedToAsk, opsOf, riskOf} from "./risk.js";
 import {current, elementOf, PageActionError, usableOps, type ElementOptions, type Registry, type RegionOptions, type RegionRow} from "./registry.js";
 import type {Warn} from "./warnings.js";
 
@@ -28,6 +29,8 @@ const DECLARING_SELECTOR = "[data-agent-ops], [data-agent-share]";
 const MESSAGE_SELECTOR = "[role=\"alert\"], [role=\"status\"]";
 /** What a page announces by itself. A whole screen can be marked so too: only a short one is a message. */
 const LIVE_SELECTOR = `${MESSAGE_SELECTOR}, output, [aria-live="polite"], [aria-live="assertive"]`;
+/** What else is laid over a page, whose opener is not followed. */
+const OVERLAYS = "[popover], [aria-modal=\"true\"], [role=\"tooltip\"]";
 /** Kept for the stale check. A confirmation card can wait ten minutes while newer snapshots are taken. */
 const REMEMBERED_SNAPSHOTS = 50;
 
@@ -38,6 +41,8 @@ export interface DeclaredElement {
 	label: string;
 	ops: PageElementOp[];
 	risk: PageRisk;
+	/** What an area around it, or its mark, says of asking first. */
+	ask?: PageAsks;
 	secret: boolean;
 	share: boolean;
 	redacted: boolean;
@@ -76,6 +81,8 @@ export interface PageOptions {
 	getRoute?: () => string;
 	getTitle?: () => string;
 	getDialog?: () => string | null;
+	/** How much is asked first in the whole app, when the host says it. */
+	ask: () => PageAsks | undefined;
 	chatFrame: () => Element | null;
 	ownUi: () => Element[];
 }
@@ -94,6 +101,11 @@ function foundFlags(el: Element): Pick<PageSnapshotElement, "expanded" | "curren
 
 const rowTarget = (region: string, key: string) => `${region}\n${key}`;
 
+/** The child of `body` that `el` stands in, also through shadow roots. */
+function partOfBody(el: Element): Element | undefined {
+	return [...upFrom(el)].find((node) => is(node, "body > *"));
+}
+
 export class Page {
 	private readonly remembered = new Map<string, Remembered>();
 	private count = 0;
@@ -106,6 +118,10 @@ export class Page {
 	private readonly skip: (el: Element) => boolean;
 	/** Whether the request under way may read and use what nobody declared. */
 	automatic = false;
+	/** The part of `body` that held the first area: the app's own. */
+	private home: Element | undefined;
+	/** Whether what stands around a press is read, to tell records apart: only what the SDK finds by itself needs it. */
+	private tells = true;
 
 	constructor(private readonly registry: Registry, private readonly options: PageOptions, private readonly warn: Warn, series: string) {
 		this.series = series.replace(/[^A-Za-z0-9]/gu, "").slice(0, 6);
@@ -124,9 +140,11 @@ export class Page {
 		this.openers = new Openers({
 			doc: options.doc,
 			tellOf: (el) => {
+				if (!this.tells) return {sign: "", words: ""};
 				declared = this.declaredPlaces();
 				return tellAround(el, holdings(), (record) => this.finder.written(record));
 			},
+			asksOf: (el) => this.asksAround(el) ?? "app",
 			heldBy: (layer) => holdings().of(layer).read.toString(),
 			isForeign: (el) => isWithin(el, options.ownUi()),
 			holdsForeign: (el) => options.ownUi().some((own) => contains(el, own)),
@@ -161,11 +179,16 @@ export class Page {
 	}
 
 	/** Follows what is pressed, to know what a menu or a dialog is about, and what the page does by itself. Until the answer is called. */
-	watch(): () => void {
+	watch(automatic: boolean): () => void {
+		this.tells = automatic;
 		const stops = [this.openers.watch(), this.living.watch(this.options.doc)];
 		return () => stops.forEach((stop) => stop());
 	}
 
+	/** The agent is about to use `el`, or something of the app that has no element: what opens by that belongs to it, with a press or without. */
+	uses(el: Element | null): void {
+		this.openers.used(el);
+	}
 	/** While the agent does something: what is pressed meanwhile counts as pressed by it. */
 	async acts<T>(run: () => Promise<T>): Promise<T> {
 		this.openers.acting = true;
@@ -187,6 +210,57 @@ export class Page {
 			if (el && (rows || outline || untrusted)) places.set(el, {id: entry.id, open: false});
 		}
 		return places;
+	}
+
+	// ── What asks first ──
+
+	private asksInAll(): PageAsks {
+		return this.options.ask() ?? ASKS_DEFAULT;
+	}
+	/**
+	 * The word of the closest area around it; undefined where only the whole app's counts. A dialog or a menu is about the button that opened it,
+	 * and is often drawn at the page's end, outside of every area: the word around that button counts, with the one around the layer itself where
+	 * there is any. In doubt that is every button that can have opened it, and outside of every area the strictest said anywhere: a payment must not miss its question.
+	 */
+	private asksAround(el: Element): PageAsks | undefined {
+		const areas = this.registry.askAreas();
+		if (!this.home?.isConnected) this.home = [...areas.keys()].filter((area) => ![...upFrom(area)].some((node) => is(node, `${LAYERS}, ${OVERLAYS}`)))
+			.map(partOfBody).find((part) => part !== undefined);
+		const anywhere = this.registry.asksAnywhere();
+		if (!anywhere.length && !this.openers.knowAsks) return undefined;
+		/** Around the buttons that opened the layers it is in, or can have. */
+		const words: AskWord[] = [];
+		let known = false;
+		let apart = false;
+		const path = [...upFrom(el)];
+		for (const node of path) {
+			const said = areas.get(node);
+			if (said) return this.strictestOf([said, ...words]);
+			if (!is(node, LAYERS)) {
+				apart ||= is(node, OVERLAYS);
+				continue;
+			}
+			const opened = this.openers.asks(node);
+			known ||= opened.sure;
+			apart ||= !opened.sure;
+			words.push(...opened.words);
+		}
+		// One nobody knows the button of, in a layer whose button is known, is of that.
+		if (known) return words.every((word) => word === "app") ? undefined : this.strictestOf(words);
+		// Laid over the page by something that says no role: a box of its own, beside the part of the page that has the areas, or had them.
+		const root = partOfBody(el);
+		const isBeside = areas.size ? [...areas.keys()].every((area) => root && !contains(root, area)) : this.home !== undefined && root !== this.home;
+		apart ||= isBeside && path.some((node) => ["fixed", "absolute"].includes(styleOf(node)?.position ?? ""));
+		return apart ? this.strictestOf(["app", ...anywhere, ...words]) : undefined;
+	}
+	private strictestOf(words: readonly AskWord[]): PageAsks {
+		return strictest("never", ...words.map((word) => word === "app" ? this.asksInAll() : word));
+	}
+	/** `marked`: the page's code or its HTML says that it must ask, and so it does where nothing else would. */
+	private asksOf(el: Element, marked: boolean): {ask?: PageAsks} {
+		const around = this.asksAround(el);
+		const ask = marked ? strictest(around ?? this.asksInAll(), "important") : around;
+		return ask ? {ask} : {};
 	}
 
 	// ── Finding what was declared ──
@@ -238,6 +312,7 @@ export class Page {
 		const ops = opsOf(one);
 		return {
 			id: one.id, el: one.el, role: one.role, label: one.label, ops, risk: ops.length ? riskOf(one, isWithin(one.el, this.registry.harmlessElements())) : "none",
+			...this.asksOf(one.el, isMarkedToAsk(one.el) || isMarkedToAsk(one.of)),
 			secret: one.secret, share: true, redacted: false, handlers: {}, found: one,
 		};
 	}
@@ -270,8 +345,8 @@ export class Page {
 			options = {
 				label: attr(el, "data-guide-label") ?? "",
 				ops: usableOps(attr(el, "data-agent-ops")?.split(/[\s,]+/u)),
-				// Where the page is read by itself, HTML only ever raises a risk: other people's can carry a listed id too.
-				...(risk !== null && !(this.automatic && risk === "none") ? {risk: risk as DeclaredRisk} : {}),
+				// Where the page is read by itself, HTML only ever raises a risk: other people's can carry a listed id too. Nowhere does it lower a mark around it.
+				...(risk !== null && !(risk === "none" && (this.automatic || isMarkedToAsk(el))) ? {risk: risk as DeclaredRisk} : {}),
 				...(attr(el, "data-agent-share") === "value" ? {share: "value"} : {}),
 				secret: has(el, "data-agent-secret"),
 			};
@@ -288,7 +363,9 @@ export class Page {
 			ops: secret ? [] : usableOps(options.ops),
 			// A submit button nobody classified saves something: it asks. So does, now that the page is read by what it says, one
 			// whose own words say that it does.
-			risk: options.risk === undefined ? (isSubmitLike(el) || (this.automatic && riskOf({el, of: el, role, label, icon: false, said: `${label} ${wordsIn(el, this.skip)}`, record: null, area: false}) === "confirm") ? "confirm" : "none") : options.risk === "none" ? "none" : "confirm",
+			// A mark in the HTML around it only raises it. All of this holds whatever the mode: nothing else asks about such a button.
+			risk: options.risk === undefined ? (isSubmitLike(el) || isMarkedToAsk(el) || riskOf({el, of: el, role, label, icon: false, said: `${label} ${wordsIn(el, this.skip)}`, record: null, area: false}) === "confirm" ? "confirm" : "none") : options.risk === "none" ? "none" : "confirm",
+			...this.asksOf(el, options.risk === undefined ? isMarkedToAsk(el) : options.risk !== "none"),
 			secret,
 			share: options.share === "value",
 			redacted: options.redact === true || isAttributeRedacted(el) || isWithin(el, this.registry.redactedElements()),
@@ -339,18 +416,19 @@ export class Page {
 		return entry ? {options: current(entry.options), el: elementOf(entry.source)} : null;
 	}
 
-	rowsOf(options: RegionOptions, limit: number): {rows: DeclaredRow[]; totalRows?: number} {
+	rowsOf(options: RegionOptions, limit: number, el: Element | null): {rows: DeclaredRow[]; totalRows?: number} {
 		if (!options.rows) return {rows: []};
 		const answer = options.rows(limit);
 		const {rows, totalRows} = "rows" in answer ? answer : {rows: answer as readonly RegionRow[], totalRows: undefined};
 		const able = usableOps(Object.keys(options.rowActions ?? {}));
 		const seen = new Set<string>();
 		const declared: DeclaredRow[] = [];
+		const marked = el !== null && isMarkedToAsk(el);
 		for (const row of rows.slice(0, limit)) {
 			const key = cleanPageString(row.key, LIMITS.rowKey);
 			if (!key || seen.has(key)) continue;
 			seen.add(key);
-			const risk = row.risk ?? options.rowRisk ?? "none";
+			const risk = row.risk ?? options.rowRisk ?? (marked ? "confirm" : "none");
 			declared.push({
 				key,
 				cells: row.cells.slice(0, LIMITS.columns).map((cell) => cleanPageString(cell, LIMITS.cell) ?? ""),
@@ -393,14 +471,18 @@ export class Page {
 		const shared = element.share && !element.redacted ? [state?.value ?? null, state?.checked ?? null] : [];
 		// An id says little of a field's row, for it to stay while others are filled in, and one that is the page's own name for a
 		// thing says nothing of the record that is for by now.
-		return JSON.stringify([element.label, element.risk, state?.disabled === true, ...shared, ...(found ? [found.strict] : [])]);
+		return JSON.stringify([element.label, element.risk, element.ask ?? this.asksInAll(), state?.disabled === true, ...shared, ...(found ? [found.strict] : [])]);
+	}
+
+	private rowPrint({cells, risk}: DeclaredRow, el: Element | null): string {
+		return JSON.stringify([cells, risk, (el && this.asksAround(el)) ?? this.asksInAll()]);
 	}
 
 	/** An element as the snapshot says it. */
 	private described(element: DeclaredElement, state: ElementState | undefined): PageSnapshotElement {
 		const {found} = element;
 		const base: PageSnapshotElement = {
-			id: element.id, role: element.role, label: element.label, ops: element.ops, risk: element.risk,
+			id: element.id, role: element.role, label: element.label, ops: element.ops, risk: element.risk, ...(element.ask ? {ask: element.ask} : {}),
 			...(found ? {auto: true, ...(element.risk === "unsure" ? {kind: found.kind} : {}), ...(found.same && element.ops.length ? {same: found.same} : {})} : {}),
 		};
 		if (!state) return base;
@@ -459,12 +541,13 @@ export class Page {
 			let listed: ReturnType<Page["rowsOf"]> = {rows: []};
 			if (!hidden) {
 				try {
-					listed = this.rowsOf(options, Math.min(rows, LIMITS.rows));
+					listed = this.rowsOf(options, Math.min(rows, LIMITS.rows), el);
 				} catch (error) {
 					console.error(`[page-sdk] the rows of "${entry.id}" could not be read`, error);
 				}
 			}
-			for (const row of listed.rows) prints.set(rowTarget(entry.id, row.key), JSON.stringify([row.cells, row.risk]));
+			for (const row of listed.rows) prints.set(rowTarget(entry.id, row.key), this.rowPrint(row, el));
+			const ask = el ? this.asksAround(el) : undefined;
 			// A third party's words inside a region of the page's own would lose their mark: they are left out of it.
 			const others = options.untrusted ? [] : untrusted;
 			const text = options.outline && el && !hidden
@@ -477,6 +560,7 @@ export class Page {
 				columns: options.columns ?? [],
 				...listed,
 				untrusted: options.untrusted === true,
+				...(ask ? {ask} : {}),
 				...(text ? {text} : {}),
 			}];
 		});
@@ -532,7 +616,8 @@ export class Page {
 			if (!said) described.set(one, said = describe(this.asElement(one)));
 			return said;
 		};
-		for (const {el, label, role} of reading.found.values()) {
+		for (const {el, label, role, icon} of reading.found.values()) {
+			if (icon) this.warn(`icon:${el.outerHTML.slice(0, 200)}`, `A button has only an icon (${label}) and no name, so the agent can't be sure what it does, and most of those ask each time. Give it an aria-label: ${el.outerHTML.slice(0, 120)}`);
 			if (!label) this.warn(`name:${el.outerHTML.slice(0, 200)}`, `A ${isFieldRole(role) ? "field" : "button"} has no name, so the agent can't tell what it is${isFieldRole(role) ? "" : ", and asks each time it uses it"}. Give it a label or an aria-label: ${el.outerHTML.slice(0, 120)}`);
 		}
 		const {parts, more} = partsOf(reading.lines, (one) => utf8Bytes(say(one)));
@@ -618,7 +703,7 @@ export class Page {
 		return seen?.targets.get(element.id) !== this.fingerprint(element, this.stateOf(element, true));
 	}
 	isRowStale(snapshotId: string, region: string, row: DeclaredRow): boolean {
-		return this.remembered.get(snapshotId)?.targets.get(rowTarget(region, row.key)) !== JSON.stringify([row.cells, row.risk]);
+		return this.remembered.get(snapshotId)?.targets.get(rowTarget(region, row.key)) !== this.rowPrint(row, this.region(region)?.el ?? null);
 	}
 
 	// ── For the developer ──
@@ -626,6 +711,12 @@ export class Page {
 	checkDeclarations(automatic: boolean): void {
 		if (automatic && first(this.options.doc, "[data-agent-risk=\"none\"]")) {
 			this.warn("risk-none", "data-agent-risk=\"none\" does nothing: any HTML on the page could carry it, also a customer's. Say it in code, with registerHarmless(element) or risk: \"none\" on what you declare.");
+		}
+		if (this.registry.lostAreas) this.warn("ask-lost", "A part registered with registerAsk or useAgentAsk is not on the page, so what it says of asking has no effect. Is its ref on an element?");
+		for (const {id, options, source} of this.registry.regions.all()) {
+			const el = elementOf(source);
+			if (!current(options).untrusted || ((el && this.asksAround(el)) ?? this.asksInAll()) !== "never") continue;
+			this.warn(`never:${id}`, `"${id}" shows what other people wrote, and nothing asks first there (ask: "never"). Their text could talk the agent into something, and nobody would be asked.`);
 		}
 		for (const {id, options: live} of this.registry.elements.all()) {
 			const element = this.element(id);

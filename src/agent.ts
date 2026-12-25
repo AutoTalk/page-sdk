@@ -1,5 +1,6 @@
 import {createControlBar, DEFAULT_LABELS, type ControlBar, type ControlBarContext, type PageAgentLabels} from "./controlBar.js";
 import {clearControl, clickElement, fillControl, focusElement, holdsValue, isShown, scrollToElement, selectOption, setChecked, watchPasswords, type ActOutcome, type Hands} from "./dom.js";
+import {askNow} from "./asking.js";
 import {broughtBy, watchLeaving, type Leaving} from "./leaving.js";
 import {createOutline, type OutlineBox} from "./outline.js";
 import {Page, type DeclaredElement} from "./page.js";
@@ -7,7 +8,7 @@ import {pageEventMessage, type PageEventData} from "./pageEvent.js";
 import {
 	PAGE_HOST_ERRORS, PAGE_ID_PATTERN, PAGE_OPS, PAGE_TOKEN_PATTERN, PAGE_TOOL_LIMITS, pageCapabilitiesMessage, pageResultMessage, pageStopMessage,
 	sanitizePageControl, sanitizePageRequest,
-	type PageElementOp, type PageHostError, type PageOp, type PageRequestMessage, type PageRequestOf, type PageResultMessage, type PageSnapshot,
+	type PageAsks, type PageElementOp, type PageHostError, type PageOp, type PageRequestMessage, type PageRequestOf, type PageResultMessage, type PageSnapshot,
 } from "./protocol.js";
 import {
 	current, elementOf, PageActionError, Registry, usableParams,
@@ -47,6 +48,13 @@ export interface PageAgentOptions {
 	 * `data-agent-redact`. False leaves the agent only what you declare.
 	 */
 	automatic?: boolean;
+	/**
+	 * How much the agent may do without asking the person. `important` (default): it asks before it saves, sends, deletes or
+	 * pays. `never`: it does everything at once, but for what you marked with a risk. `always`: it also asks before it first uses
+	 * the page, and for each button that nothing explains. For a part of the page: `registerAsk`. Your company's settings in
+	 * AutoTalk and the person can only want more questions.
+	 */
+	ask?: PageAsks | (() => PageAsks | undefined);
 	/** The only ids that `data-guide` attributes may declare. */
 	attributeIds?: readonly string[];
 	/** Narrows what the agent may ask at all, e.g. `["snapshot", "point"]` for a read-only page. */
@@ -92,13 +100,19 @@ export interface PageAgent {
 	 * chat covers it, where each button would ask the first time. What says that it saves, sends or deletes still asks.
 	 */
 	registerHarmless(element: ElementSource): Unregister;
+	/**
+	 * How much is asked first inside this part of the page, instead of what `ask` says for the whole app. The closest one counts. A
+	 * dialog or menu that a button in it opens belongs to it, wherever it is drawn, when it is a `<dialog>` or has such a role. For
+	 * what else is laid over the page the strictest that your code says anywhere counts.
+	 */
+	registerAsk(element: ElementSource, ask: Live<PageAsks>): Unregister;
 	/** Sends a `pageEvent` to the chat. */
 	emitEvent(name: string, data?: PageEventData): void;
 	/** Notes an event you already send yourself, for the answer of the action that caused it. */
 	recordEvent(name: string): void;
 	/** Sends the capabilities again: for a chat that was ready before the agent started. */
 	announce(): void;
-	/** A route's or function's label changed: sends the capabilities if they differ from the last ones. */
+	/** A route's or function's label, or what `ask` answers, changed: sends the capabilities if they differ from the last ones. */
 	refresh(): void;
 	/** The person's Stop, for your own control bar. */
 	stop(): void;
@@ -281,6 +295,9 @@ class Agent implements PageAgent {
 	registerHarmless(element: ElementSource): Unregister {
 		return this.registry.addHarmless(element);
 	}
+	registerAsk(element: ElementSource, ask: Live<PageAsks>): Unregister {
+		return this.registry.addAsk(element, ask);
+	}
 	registerRedaction(element: ElementSource): Unregister {
 		return this.registry.addRedaction(element);
 	}
@@ -301,6 +318,7 @@ class Agent implements PageAgent {
 			...(this.options.getRoute ? {getRoute: this.options.getRoute} : {}),
 			...(this.options.getTitle ? {getTitle: this.options.getTitle} : {}),
 			...(this.options.getDialog ? {getDialog: this.options.getDialog} : {}),
+			ask: () => this.asks(),
 			chatFrame: () => this.chatFrame(),
 			ownUi: () => this.ownUi(),
 		}, this.warn, `${this.series}`);
@@ -312,7 +330,7 @@ class Agent implements PageAgent {
 			});
 		}
 		this.outline = createOutline(document, () => this.chatWindow() !== null);
-		const unwatch = [watchPasswords(document), ...(this.automatic ? [this.page.watch()] : [])];
+		const unwatch = [watchPasswords(document), this.page.watch(this.automatic)];
 		this.unwatch = () => unwatch.forEach((end) => end());
 		window.addEventListener("message", this.onMessage);
 		this.tab = openTabIdentity(() => this.publish());
@@ -435,11 +453,13 @@ class Agent implements PageAgent {
 		if (!this.ready || !tab) return;
 		void tab.ready.then(() => {
 			if (this.tab !== tab || !this.ready) return;
+			const asks = this.asks();
 			const params = (list: readonly PageParamOptions[] | undefined) => usableParams(list).map(({name, label, required}) => ({name, label, required: required === true}));
 			const message = pageCapabilitiesMessage({
 				tabId: tab.id,
 				ops: this.ops(),
 				...(this.automatic ? {automatic: true as const} : {}),
+				...(asks ? {ask: asks} : {}),
 				routes: this.registry.routes.all().map(({id, options}) => {
 					const route = current(options);
 					return {id, label: route.label, params: params(route.params)};
@@ -521,6 +541,9 @@ class Agent implements PageAgent {
 		this.running?.events.add(name);
 	}
 
+	private asks(): PageAsks | undefined {
+		return askNow(this.options.ask, (key, text) => this.warn(key, text));
+	}
 	private get automatic(): boolean {
 		return this.options.automatic !== false;
 	}
@@ -539,6 +562,8 @@ class Agent implements PageAgent {
 	// ── Requests ──
 
 	private async receive(data: {requestId?: unknown}): Promise<void> {
+		// What `ask` answers can have changed with nobody saying so.
+		this.schedulePublish();
 		const {requestId} = data;
 		if (typeof requestId !== "string" || !PAGE_TOKEN_PATTERN.test(requestId)) return;
 		// Before anything else: a repeated id never runs again, whatever it asks this time.
@@ -805,6 +830,7 @@ class Agent implements PageAgent {
 	private async runElement(page: Page, element: DeclaredElement, op: PageElementOp, value: string | undefined, running: Running): Promise<void> {
 		const {signal} = running.controller;
 		const handler = element.handlers[op];
+		if (handler || (op !== "focus" && op !== "scroll")) page.uses(element.el);
 		if (handler) {
 			await page.acts(() => running.race(() => handler({element: element.el, signal, ...(value !== undefined ? {value} : {})})));
 			return;
@@ -893,13 +919,14 @@ class Agent implements PageAgent {
 		this.checkPlace(page, snapshotId, true);
 		const region = page.region(target.region);
 		// Only a row the page itself lists now; the key is compared, never looked up in the document.
-		const row = region && page.rowsOf(region.options, PAGE_TOOL_LIMITS.rows).rows.find((entry) => entry.key === target.rowKey);
+		const row = region && page.rowsOf(region.options, PAGE_TOOL_LIMITS.rows, region.el).rows.find((entry) => entry.key === target.rowKey);
 		if (!region || !row) throw new PageActionError("unknown_target");
 		const handler = region.options.rowActions?.[args.op];
 		if (!row.ops.includes(args.op) || !handler) throw new PageActionError("op_not_allowed");
 		this.checkConfirmed(row.risk, args.confirmed);
 		if (region.el && !page.isReachable(region.el)) throw new PageActionError("element_hidden");
 		if (page.isRowStale(snapshotId!, target.region, row)) throw new PageActionError("stale_snapshot", "This row changed since that snapshot.");
+		page.uses(region.el);
 		await page.acts(() => running.race(() => handler({rowKey: row.key, signal: running.controller.signal, ...(args.value !== undefined ? {value: args.value} : {})})));
 		return {};
 	}

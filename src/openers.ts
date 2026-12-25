@@ -6,6 +6,7 @@
  */
 import {childrenOf, isShown} from "./dom.js";
 import {Sum} from "./holdings.js";
+import type {PageAsks} from "./protocol.js";
 import {all, contains, focusedOf, is, isInPage, nearest, parentOf, styleOf, tagOf, typeOf, upFrom} from "./nodes.js";
 import {randomToken} from "./tab.js";
 
@@ -15,13 +16,26 @@ export interface Opened {
 	/** What a card says of it. Empty where no record stood around it, or nobody can say which. */
 	words: string;
 }
+interface Heard {
+	word: AskWord | null;
+	at: number;
+	opened: boolean;
+}
 /** An open layer: whose it is, and the layer whose entry or button opened it. */
 interface Known {
 	opened: Opened;
 	from: Element | null;
 	/** What it held when something in it was last pressed. */
 	held: string | null;
+	/** Whether one button is known to have opened it, and nothing since can have changed what it shows. */
+	sure: boolean;
+	/** The settings around every button that can have opened or changed it. A doubt between them takes none away: the strictest counts. */
+	words: ReadonlySet<AskWord>;
 }
+/** What the page's code says of asking first around a button. `app`: it stands in no area, so only the whole app's word counts. */
+export type AskWord = PageAsks | "app";
+/** What is known of the buttons that can have opened a layer. */
+export type LayerAsks = Pick<Known, "sure" | "words">;
 interface Press {
 	el: Element;
 	at: number;
@@ -62,6 +76,8 @@ const LOOKS_MS = [0, 100, 400, 550, 1000];
 const OPENS_WITHIN_MS = 1100;
 /** What a press opens can come this late. It belongs to nobody then, but neither to the one that was pressed after that. */
 const LATE_MS = 4000;
+/** Which area a layer belongs to is doubted for longer: a slow server's answer may still be that of an earlier press. */
+const ASKS_LATE_MS = 10_000;
 /** A chat that comes later than this came by itself. */
 const CHAT_OPENS_MS = 600;
 const OPENING_KEYS = new Set(["Enter", " ", "ContextMenu"]);
@@ -72,6 +88,8 @@ export interface OpenersOptions {
 	doc: Document;
 	/** What stands around something that is pressed. */
 	tellOf: (el: Element) => Opened;
+	/** What the page's code says of asking first, around something that is pressed. */
+	asksOf: (el: Element) => AskWord;
 	/** All that is written in a layer, as a number. */
 	heldBy: (layer: Element) => string;
 	/** The chat, its panel and the SDK's own. */
@@ -83,6 +101,11 @@ export interface OpenersOptions {
 	passes: (node: Node, box?: Element) => boolean;
 }
 
+const UNKNOWN: LayerAsks = {sure: false, words: new Set()};
+/** "Copy" and "select all": whose a dialog is stays as it was. */
+function isCopying({key, ctrlKey, metaKey, altKey}: KeyboardEvent): boolean {
+	return (ctrlKey || metaKey) && !altKey && /^[ac]$/iu.test(key);
+}
 /** Whether pressing `el` can make the page show something else: a button, a tab, whatever has the hand over it. */
 function isChoosing(el: Element): boolean {
 	return !is(el, FIELDS) && !nearest(el, "label") && !is(el, FOLDS) && (is(el, CONTROLS) || styleOf(el)?.cursor === "pointer");
@@ -95,6 +118,12 @@ export class Openers {
 	/** The layers that are open. */
 	private readonly by = new Map<Element, Known>();
 	private presses: Press[] = [];
+	/** The presses of the last seconds, a key without a word, and whether something new was taken for what each opened. */
+	private heard: Heard[] = [];
+	/** The last of them all, however long ago. */
+	private last: Heard | null = null;
+	/** That one, when it is the agent's and its press may still come. */
+	private byAgent: Heard | null = null;
 	private readonly page = randomToken();
 	private count = 0;
 	private turns = 0;
@@ -108,7 +137,7 @@ export class Openers {
 	watch(): () => void {
 		const {doc} = this.options;
 		// What is open already is of the page itself.
-		for (const layer of all(doc, LAYERS)) if (isShown(layer)) this.by.set(layer, {opened: {sign: "", words: ""}, from: null, held: null});
+		for (const layer of all(doc, LAYERS)) if (isShown(layer)) this.by.set(layer, {opened: {sign: "", words: ""}, from: null, held: null, ...UNKNOWN});
 		const timers = new Set<ReturnType<typeof setTimeout>>();
 		const onPress = (event: Event) => {
 			const [target] = event.composedPath();
@@ -117,7 +146,15 @@ export class Openers {
 			if (!(target instanceof Element)) return;
 			if (event.type === "keydown" && !isPressing(event as KeyboardEvent, target)) {
 				// "j" brings the next letter.
-				if (!is(target, TYPED) && !this.options.isForeign(target) && !IDLE_KEYS.test((event as KeyboardEvent).key)) this.awaitAnswer(target, true);
+				if (!is(target, TYPED) && !this.options.isForeign(target) && !IDLE_KEYS.test((event as KeyboardEvent).key)) {
+					this.look();
+					// Nor can anybody tell what it changed in a layer that is open. Copying changes nothing.
+					if (!isCopying(event as KeyboardEvent)) {
+						this.hear(null);
+						for (const known of this.by.values()) known.sure = false;
+					}
+					this.awaitAnswer(target, true);
+				}
 				return;
 			}
 			if (this.options.isForeign(target)) return;
@@ -246,6 +283,39 @@ export class Openers {
 		return known.opened;
 	}
 
+	/** What is asked first in a layer, by the area whose button opened it. Another record in it changes nothing of that. */
+	asks(layer: Element): LayerAsks {
+		this.look();
+		return this.by.get(layer) ?? UNKNOWN;
+	}
+	/** Whether any open layer has the word of an area: that one may be gone from the page by now. */
+	get knowAsks(): boolean {
+		return [...this.by.values()].some(({words}) => [...words].some((word) => word !== "app"));
+	}
+	/**
+	 * The agent is about to use `el`, or something without one. A choice, a text and a handler of the page's own can open or change a layer too, with no
+	 * press to be seen.
+	 */
+	used(el: Element | null): void {
+		this.look();
+		const word = el ? this.options.asksOf(el) : "app";
+		// In its turn, like a press: the one before it is not the last any more.
+		this.hear(word);
+		this.byAgent = this.last;
+		for (const [layer, known] of this.by) if (!known.words.has(word) && !(el && contains(layer, el))) Object.assign(known, {sure: false, words: new Set([...known.words, word])});
+	}
+	private hear(word: AskWord | null): void {
+		// The press that the agent makes for what it uses is that same use.
+		const {byAgent} = this;
+		this.byAgent = null;
+		if (byAgent && byAgent === this.last && !byAgent.opened && byAgent.word === word && Date.now() - byAgent.at < 100) return;
+		this.last = {word, at: Date.now(), opened: false};
+		this.heard.push(this.last);
+	}
+	private wordsLately(): AskWord[] {
+		return this.heard.map(({word}) => word).filter((word) => word !== null);
+	}
+
 	private unsure(): Opened {
 		return {sign: `${this.page}:${this.count += 1}`, words: ""};
 	}
@@ -259,6 +329,8 @@ export class Openers {
 			const known = this.by.get(layer);
 			if (known) known.held = this.options.heldBy(layer);
 		}
+		// A menu that lets nothing else be pressed takes the end of its own click from it: that lands on the page itself.
+		if (!is(el, "html, body")) this.hear(this.options.asksOf(el));
 		const beside = new Set(all(this.options.doc, LAYERS).filter((layer) => !within.includes(layer) && isShown(layer)));
 		const turns = isChoosing(el);
 		this.presses.push({el, at: Date.now(), within, beside, opened: within[0] ? this.by.get(within[0])?.opened ?? this.unsure() : null, chat: turns ? this.options.isChatShown() : null, done: !turns, undone: false, ended: false});
@@ -270,6 +342,7 @@ export class Openers {
 	private look(): void {
 		// The last one is kept for the click that ends it.
 		this.presses = this.presses.filter(({at}, i, all_) => i === all_.length - 1 || Date.now() - at <= LATE_MS);
+		this.heard = this.heard.filter(({at}) => Date.now() - at <= ASKS_LATE_MS);
 		const recent = this.presses.filter(({at}) => Date.now() - at <= OPENS_WITHIN_MS);
 		// The button that opens the chat, or puts it aside, changes nothing on the page.
 		const last = recent.at(-1);
@@ -279,26 +352,31 @@ export class Openers {
 			this.turns -= 1;
 			this.turned.pop();
 		}
+		/** Around the buttons of those that went as others came: "Loading" gives way to what was waited for. */
+		const gone = new Set<AskWord>();
 		// One that was closed can open again, for another record: a `<dialog>` is the same element each time.
-		for (const layer of this.by.keys()) {
+		for (const [layer, {words}] of this.by) {
 			if (isInPage(layer) && is(layer, LAYERS) && isShown(layer)) continue;
+			words.forEach((word) => gone.add(word));
 			this.by.delete(layer);
 			for (const {beside} of recent) beside.delete(layer);
 			// "Keep" is done with that. An entry of a menu closes it too, and what it does may still come.
 			if (!is(layer, MENUS)) for (const press of this.presses) press.done ||= press.within.includes(layer);
 		}
-		let opened: Opened | undefined;
+		let opened: Pick<Known, "opened" | "sure" | "words"> | undefined;
 		for (const layer of all(this.options.doc, LAYERS)) {
 			if (!isShown(layer)) continue;
 			const passed = recent.filter(({beside}) => beside.has(layer));
 			if (!this.by.has(layer)) {
-				opened ??= this.openedBy(recent);
+				opened ??= {opened: this.openedBy(recent), ...this.asksOfNew(gone)};
 				// What another press opens may still come.
 				if (recent.length) recent.at(-1)!.done = true;
-				this.by.set(layer, {opened, from: recent.at(-1)?.within[0] ?? null, held: null});
+				this.by.set(layer, {...opened, from: recent.at(-1)?.within[0] ?? null, held: null});
 			} else if (passed.length) {
 				// Something else was pressed, and it is still there: a panel beside a list may show the next record by now.
-				this.by.set(layer, {opened: this.unsure(), from: null, held: null});
+				const before = this.by.get(layer)!;
+				const sure = before.sure && [...this.heard.filter((press) => !press.opened), ...(this.last ? [this.last] : [])].every(({word}) => word !== null && before.words.has(word));
+				this.by.set(layer, {opened: this.unsure(), from: null, held: null, sure, words: sure ? before.words : new Set([...before.words, ...this.wordsLately()])});
 				passed.forEach(({beside}) => beside.delete(layer));
 			}
 		}
@@ -309,5 +387,17 @@ export class Openers {
 		const last = recent.at(-1)?.opened;
 		const others = this.presses.filter((press) => recent.includes(press) || !press.done);
 		return last && others.every(({opened}) => opened?.sign === last.sign) ? last : this.unsure();
+	}
+	/**
+	 * Only of a press a moment ago: later, a timer, the server or the page's own code may have opened it. And only where no other of the last
+	 * seconds says something else: a slow server's answer may still be that one's. In doubt it is of all of those.
+	 */
+	private asksOfNew(gone: ReadonlySet<AskWord>): LayerAsks {
+		const {last} = this;
+		const isRecent = last !== null && Date.now() - last.at <= OPENS_WITHIN_MS;
+		const sure = isRecent && last.word !== null && this.heard.every(({word, opened}) => opened || word === last.word) && [...gone].every((word) => word === last.word);
+		// It opened this. What an earlier one opens may still come.
+		if (isRecent) last.opened = true;
+		return {sure, words: new Set(sure && last.word !== null ? [last.word] : [...gone, ...this.wordsLately()])};
 	}
 }

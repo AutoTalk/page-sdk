@@ -125,7 +125,7 @@ test("what the host declared stands in the text, and replaces what is inside it"
 		agent.registerRegion("help", {label: "Help"}, document.getElementById("help"))`);
 	const snapshot = await shop.look();
 	expect(written(snapshot)).toEqual(["# Orders", "[= Orders]", "[New order]", "How it works"]);
-	expect(snapshot.elements).toEqual([{id: "new-order", role: "button", label: "New order", ops: ["click"], risk: "confirm"}]);
+	expect(snapshot.elements).toEqual([{id: "new-order", role: "button", label: "New order", ops: ["click"], risk: "confirm", ask: "important"}]);
 	expect(JSON.stringify(snapshot)).not.toContain("stranger");
 });
 

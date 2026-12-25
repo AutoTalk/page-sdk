@@ -54,6 +54,21 @@ const ANSWERS = /^(?:yes|ok|okay|sim|si|agree|concordo|acepto|aceito)(?: |$)/u;
 const CLOSES = /^(?:close|dismiss|back|go back|fechar|voltar|cerrar|volver|atras)(?: (?:the|this|o|a|os|as|esta|este|el|la|dialog|dialogue|modal|menu|panel|window|sidebar|popup|notice|message|details|dialogo|janela|painel|aviso|mensagem|detalhes|ventana|mensaje|detalles))*$/u;
 /** How icon sets call what deletes, sends or saves. */
 const ICON_ACTS = /(?:^|-)(?:trash|delete|remove|bin|garbage|send|paper-plane|save|floppy|disk|check|power|log-out|logout|sign-out|exit|ban|archive|credit-card|upload|cloud-upload)(?:-|$)/u;
+/** The words of icons that only show, open or move something. Any other icon alone, "user-minus", says nothing sure. */
+const ICON_SHOWS = listed(`
+	chevron chevrons arrow arrows caret angle angles back menu bars hamburger search magnifying glass eye info information question help more ellipsis dots three kebab meatballs
+	filter funnel sort ascending descending expand collapse maximize minimize zoom calendar days settings gear cog sliders copy pencil pen edit bell user list home house
+`);
+/** How they are drawn, and where they point: a circle alone can be a tick that saves at once. */
+const ICON_DRAWN = listed(`up down left right in out less asc desc double single horizontal vertical vert mark circle square round rounded outline outlined solid regular icon alt line fill filled small large h v ios keyboard`);
+/** Closes what it stands in, but in a row it takes that away. */
+const ICON_CLOSES = listed("x xmark close cross times");
+function onlyShowsIcon(name: string, inRecord: boolean): boolean {
+	const words = name.split(/[^a-z]+/u).filter(Boolean);
+	const telling = words.filter((word) => !ICON_DRAWN.has(word));
+	if (telling.length === 0) return false;
+	return telling.every((word) => ICON_SHOWS.has(word)) || (!inRecord && telling.every((word) => ICON_CLOSES.has(word)));
+}
 /** A sum on a button is what it takes: "Donate $10", "R$ 25,00". */
 const MONEY = /[$€£¥₹]\s?\d|\d[\d.,]*\s?(?:€|£|₹|(?:reais|euros?|dollars?|usd|eur|brl)\b)/iu;
 
@@ -70,7 +85,7 @@ function holds(words: string, list: ReadonlySet<string>): boolean {
 }
 
 /** On it, or anywhere around it. Its other value only does something where the host's code gives it: HTML can come from anyone. */
-function isMarkedToAsk(el: Element): boolean {
+export function isMarkedToAsk(el: Element): boolean {
 	for (const node of upFrom(el)) if ((attr(node, "data-agent-risk") ?? "none") !== "none") return true;
 	return false;
 }
@@ -122,7 +137,8 @@ export function riskOf(one: Pick<Found, "el" | "of" | "role" | "label" | "icon" 
 		if (attr(el, "role") === "option") return isOpenedFromRow(el) ? "unsure" : "none";
 		// The words in a whole card or row that can be pressed are what it shows, a sum too, and not what it does.
 		if (!label || acts(el) || nearest(el, "[role=\"alertdialog\"]") || ANSWERS.test(plainWords(label)) || UPDATES.test(plainWords(label)) || holds(words, ACTS) || (icon && ICON_ACTS.test(label)) || (!area && MONEY.test(said))) return "confirm";
-		return harmless || (!icon && CLOSES.test(plainWords(label))) ? "none" : "unsure";
+		if (harmless || (!icon && CLOSES.test(plainWords(label)))) return "none";
+		return icon && !onlyShowsIcon(label, Boolean(record)) ? "confirm" : "unsure";
 	}
 	if (role === "textbox" || role === "spinbutton") return "none";
 	// One opened from a list says so; one in a row usually saves as soon as something is chosen.

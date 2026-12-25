@@ -1,6 +1,7 @@
 "use client";
 import {createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject} from "react";
 import {createPageAgent, type PageAgent, type PageAgentOptions} from "./agent.js";
+import type {PageAsks} from "./protocol.js";
 import type {ElementOptions, FunctionOptions, LookOptions, MessageOptions, RegionOptions, RouteOptions, Unregister} from "./registry.js";
 
 const PageAgentContext = createContext<PageAgent | null>(null);
@@ -23,19 +24,23 @@ function useLatest<T>(value: T): RefObject<T> {
 }
 
 /**
- * Makes one agent for the components under it. Callbacks, labels and `chatOrigin` may change at any time;
+ * Makes one agent for the components under it. Callbacks, labels, `ask` and `chatOrigin` may change at any time;
  * `attributeIds`, `ops`, `events`, `messages`, `controlBar`, `ownUi` and `dev` are read once.
  */
 export function PageAgentProvider({children, ...props}: PageAgentProviderProps) {
 	const latest = useLatest(props);
 	// Made during the first render, so children can register before the provider's own effect starts it.
 	const [agent] = useState(() => {
-		const {iframeRef, chatOrigin: _origin, onPoint, onControl: _onControl, labels: _labels, onPointEnd: _onPointEnd, getRoute, getTitle, getDialog, ...fixed} = props;
+		const {iframeRef, chatOrigin: _origin, onPoint, onControl: _onControl, labels: _labels, ask: _ask, onPointEnd: _onPointEnd, getRoute, getTitle, getDialog, ...fixed} = props;
 		return createPageAgent({
 			...fixed,
 			autoStart: false,
 			iframe: () => iframeRef.current,
 			chatOrigin: () => latest.current.chatOrigin,
+			ask: () => {
+				const {ask} = latest.current;
+				return typeof ask === "function" ? ask() : ask;
+			},
 			labels: () => {
 				const {labels} = latest.current;
 				return (typeof labels === "function" ? labels() : labels) ?? {};
@@ -53,6 +58,8 @@ export function PageAgentProvider({children, ...props}: PageAgentProviderProps) 
 		agent.start();
 		return () => agent.destroy();
 	}, [agent]);
+	const asks = typeof props.ask === "function" ? undefined : props.ask;
+	useEffect(() => agent.refresh(), [agent, asks]);
 	return <PageAgentContext.Provider value={agent}>{children}</PageAgentContext.Provider>;
 }
 
@@ -127,6 +134,14 @@ export function useAgentHarmless<E extends Element = HTMLElement>(ref?: RefObjec
 	const own = useRef<E>(null);
 	const used = ref ?? own;
 	useRegistration("harmless", null, (agent) => agent.registerHarmless(used));
+	return used;
+}
+
+/** How much is asked first inside, instead of what the provider's `ask` says for the whole app: see `registerAsk`. */
+export function useAgentAsk<E extends Element = HTMLElement>(ask: PageAsks, ref?: RefObject<E | null>): RefObject<E | null> {
+	const own = useRef<E>(null);
+	const used = ref ?? own;
+	useRegistration("ask", ask, (agent, live) => agent.registerAsk(used, live));
 	return used;
 }
 

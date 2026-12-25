@@ -25,6 +25,10 @@ export type PageRisk = "none" | "unsure" | "confirm";
 /** What a page's own code can say of a thing: it knows. */
 export type DeclaredRisk = Exclude<PageRisk, "unsure">;
 
+/** How much may happen without a question: nothing asks; only what saves, sends, deletes or pays; also the first use of the page. */
+export const PAGE_ASKS = ["never", "important", "always"] as const;
+export type PageAsks = (typeof PAGE_ASKS)[number];
+
 /**
  * The only error codes a page may answer with; anything else reads as `failed`. `failed` says that nothing was done;
  * `unknown_outcome`, that a write started and nobody knows how it ended.
@@ -103,6 +107,8 @@ export interface PageCapabilitiesMessage {
 	ops: PageOp[];
 	/** The page lets the SDK find what is on it. */
 	automatic?: true;
+	/** Of the whole app; missing, it is `important`. */
+	ask?: PageAsks;
 	routes: Array<{id: string; label: string; params: PageParam[]}>;
 	functions: Array<{name: string; label: string; description: string; params: PageParam[]; risk: DeclaredRisk}>;
 	looks: Array<{id: string; label: string}>;
@@ -166,6 +172,8 @@ export interface PageSnapshotElement {
 	current?: boolean;
 	ops: PageElementOp[];
 	risk: PageRisk;
+	/** What an area around it or a mark on it says; else the whole app's counts. */
+	ask?: PageAsks;
 	options?: PageElementOption[];
 	min?: number;
 	max?: number;
@@ -185,6 +193,8 @@ export interface PageSnapshotRegion {
 	totalRows?: number;
 	/** Text third parties wrote: never the page's own words. */
 	untrusted: boolean;
+	/** Of its rows, likewise. */
+	ask?: PageAsks;
 	/** Only a region declared with `outline`. */
 	text?: string;
 }
@@ -331,6 +341,10 @@ function isMessage(value: unknown, type: string): PlainRecord | null {
 function riskOf(value: unknown): DeclaredRisk {
 	return value === undefined || value === "none" ? "none" : "confirm";
 }
+/** Left out when nothing was said. Anything but the three words asks as much as can be: a malformed one never lowers it. */
+function asksOf(value: unknown): {ask?: PageAsks} {
+	return value === undefined ? {} : {ask: PAGE_ASKS.find((ask) => ask === value) ?? "always"};
+}
 /** Keeps the first entry of each id. */
 function unique<T>(items: Array<T | null>, idOf: (item: T) => string): T[] {
 	const seen = new Set<string>();
@@ -355,6 +369,7 @@ function cleanElement(value: unknown): PageSnapshotElement | null {
 		ops: pick(PAGE_ELEMENT_OPS, raw.ops),
 		// A button is allowed for the chat by its kind: one that has none asks every time.
 		risk: raw.risk === "unsure" && auto && kind ? "unsure" : riskOf(raw.risk),
+		...asksOf(raw.ask),
 		...(auto ? {auto: true as const} : {}),
 		...(auto && kind ? {kind} : {}),
 		...(auto && isToken(raw.same) ? {same: raw.same} : {}),
@@ -408,6 +423,7 @@ function cleanRegion(value: unknown): PageSnapshotRegion | null {
 		rows: unique(list(raw.rows, LIMITS.rows).map(cleanRow), (row) => row.key),
 		// Only a literal false (or nothing) says these are the page's own words.
 		untrusted: raw.untrusted !== undefined && raw.untrusted !== false,
+		...asksOf(raw.ask),
 	};
 	if (typeof raw.totalRows === "number" && Number.isInteger(raw.totalRows) && raw.totalRows >= 0) region.totalRows = raw.totalRows;
 	if (body) region.text = body;
@@ -563,6 +579,7 @@ export function sanitizePageCapabilities(value: unknown): PageCapabilitiesMessag
 		tabId: raw.tabId,
 		ops,
 		...(raw.automatic === true ? {automatic: true as const} : {}),
+		...asksOf(raw.ask),
 		routes: unique(list(raw.routes, LIMITS.routes).map((entry) => {
 			const route = record(entry);
 			return isId(route.id) ? {id: route.id, label: text(route.label, LIMITS.label), params: cleanParams(route.params)} : null;

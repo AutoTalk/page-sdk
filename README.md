@@ -1,6 +1,6 @@
 # @autotalk/page-sdk
 
-Your AutoTalk chat agent, embedded in your web app, can read the page your user is on, point at things, open screens, fill fields and press buttons. The SDK **finds all of that by itself**. You say what is private, and declare what needs other treatment. Your user is asked before anything is saved, sent or deleted.
+Your AutoTalk chat agent, embedded in your web app, can read the page your user is on, point at things, open screens, fill fields and press buttons. The SDK **finds all of that by itself**. You say what is private, and declare what needs other treatment. Your user is asked before a button that says it saves, sends or deletes is pressed, and before what [you mark](#when-your-user-is-asked).
 
 It runs with your user's full rights, and what the page shows goes to the agent. Read [What is private](#what-is-private) and [Safety](#safety) before you switch it on.
 
@@ -51,7 +51,7 @@ function DiscountForm() {
 }
 ```
 
-The other hooks: `useAgentRegion`, `useAgentRoute`, `useAgentFunction`, `useAgentLook`, `useAgentMessage`, `useAgentRedaction`, `useAgentHarmless`, `usePageAgent`. A declaration lives as long as its component. Options may change on every render. Have a ref already? Pass it last. A region or picture without an element takes `null` there.
+The other hooks: `useAgentRegion`, `useAgentRoute`, `useAgentFunction`, `useAgentLook`, `useAgentMessage`, `useAgentRedaction`, `useAgentHarmless`, `useAgentAsk`, `usePageAgent`. A declaration lives as long as its component. Options may change on every render. Have a ref already? Pass it last. A region or picture without an element takes `null` there.
 
 ## What is private
 
@@ -71,18 +71,54 @@ Nothing inside is read, and nothing inside can be used. In code, `agent.register
 
 ## When your user is asked
 
+**Before the agent saves, sends, deletes or pays.** Everything else it does at once: it opens screens, fills in fields and presses other buttons.
+
 | What the agent uses | Your user is asked |
 |---|---|
-| Links that lead somewhere in your app, tabs, menus, what opens or closes a part, text fields, lists to choose from | Once per chat |
-| Submit buttons, buttons without a name or with a price, and those whose words or icon say that they save, send, delete, pay, import, cancel or sign out. Links that say that they delete, cancel or sign out, or that pay a sum they name | Every time |
-| Any other button, switches, ticks outside a form, a list to choose from in a table's row | The first time. They can allow that button for the rest of the chat: on every row of its list, but not on another record's page |
+| Submit buttons, buttons without a name or with a price, buttons with only an icon (but for plain ones: an arrow, a magnifying glass, a menu, an X outside a row), and those whose words or icon say that they save, send, delete, pay, import, cancel or sign out. Links that say that they delete, cancel or sign out, or that pay a sum they name | Every time |
+| What you marked with a risk | Every time, whatever you set below |
+| Anything else: links, tabs, menus, fields, choices, other buttons | No |
 
-It reads the words in English, Portuguese and Spanish. Say it yourself where they don't:
+It reads the words in English, Portuguese and Spanish. **A button that saves or deletes and doesn't say so is pressed without a question, so mark it:** `data-agent-risk="confirm"` on an element, or around several. Look for switches that take effect at once, a "Generate", a tick that saves.
 
-- `data-agent-risk="confirm"` on an element, or around several, asks every time. **Put it on everything that saves or deletes and doesn't say so.**
-- `agent.registerHarmless(element)`, or `useAgentHarmless()` in React, says that nothing in there changes anything by itself: a filter, "Show details". Its buttons are then covered by the one permission per chat. It can't lower a submit button or one that says "Delete": [declare](#elements) those with `risk: "none"`. There is no attribute for it, because any HTML on your page could carry one, also a customer's. So don't use it around such HTML either.
+### More questions, or none
 
-**Give every button a name.** One that is only an icon needs an `aria-label`, or the agent can't tell what it does. Outside production builds the console lists those without one.
+`ask` says how much happens without one, in your code only:
+
+```tsx
+<PageAgentProvider iframeRef={chat} chatOrigin="https://chat.example.com" ask="never">
+```
+
+| `ask` | Your user is asked |
+|---|---|
+| `"important"`, the default | Before it saves, sends, deletes or pays |
+| `"never"` | Only before what you marked with a risk |
+| `"always"` | Also before the agent first uses the page, once per chat, and the first time for each button that nothing explains |
+
+For one part of the page, use `useAgentAsk`, or `agent.registerAsk(element, "never")` without React:
+
+```tsx
+function Tasks() {
+	const area = useAgentAsk<HTMLDivElement>("never");
+	return <div ref={area}>…</div>;
+}
+```
+
+- **The closest part counts.** So the app can be `"never"` while payments are `"important"`. Of two on one element, the stricter counts.
+- **A dialog or menu belongs to the part whose button opened it**, wherever it is drawn, if it is a `<dialog>` or has the role `dialog`, `alertdialog`, `menu` or `listbox`. If it stands inside another part, the stricter of the two counts.
+- **When nobody can say which button it was, the strictest setting in your code counts**, also one of a part that has left the page: it was open from the start, a shortcut or your own code opened it, it came more than a second after the last press, or buttons of parts with another setting were pressed in the ten seconds before. Only one that opens by itself within a second of a press is taken for that button's.
+- **If such a dialog stands inside a part, that part's setting counts, and never less than that of any button pressed in the ten seconds before.** One that a timer, your server or a function of yours opens there, with no press before it, has only the part's: register it when it needs more. So does one that is open already when they change what it shows.
+- **A list or menu that is always there** also takes the setting of the buttons pressed beside it, and keeps it: each may have changed what it shows. Register it to give it one of its own.
+- **Give what you lay over the page one of those roles.** Without one, a box inside your app's own element has the setting of the part it stands in, or of the whole app, whatever opened it. For a box beside your app's element, the strictest setting counts, and that goes for a bar with a fixed place there too, once one of your parts has been on the page. To be sure, register the content of the dialog or the bar itself.
+- A mark is not passed on: what a marked button opens needs its own.
+- Your company's settings in AutoTalk and your user can want more questions than your code, never fewer.
+- There is no attribute for it: any HTML on your page could carry one, also a customer's.
+
+**With `"never"`, a plain submit button is pressed too, and nothing stands between a trick and your data.** If the page shows what other people wrote, such as a customer's note, text in it can talk the agent into deleting or sending something. Keep it for pages where you know every word, and mark what must never happen by mistake.
+
+`agent.registerHarmless(element)`, or `useAgentHarmless()` in React, says that nothing in there changes anything by itself: a filter, "Show details". With `"always"`, its buttons are then covered by the one permission per chat. It also lets an agent use them that may do nothing that needs a confirmation. It can't lower a submit button or one that says "Delete": [declare](#elements) those with `risk: "none"`.
+
+**Give every button a name.** One that is only an icon needs an `aria-label`: without it the agent can't tell what it does, and most of them ask every time. Outside production builds the console lists those without one, icons included.
 
 ## Declaring
 
@@ -201,7 +237,7 @@ onControl: ({open, minimize}) => {
 
 ## Safety
 
-- **The agent reads what your user sees**, and other people may have written it: names, notes, messages. All of it is quoted to the model as data. That reduces the danger and does not remove it, so what really protects you is that your user is asked. Requests carry ids, never selectors.
+- **The agent reads what your user sees**, and other people may have written it: names, notes, messages. All of it is quoted to the model as data. That reduces the danger and does not remove it, so what really protects you is that your user is asked. With `ask: "never"` that protection is gone. Requests carry ids, never selectors.
 - **A button stays with its record.** Its id is a one-way hash of its name and of all that its row, entry or card holds, private parts included. When another record takes that place, the old id is gone, and nothing is pressed for it. A menu or a dialog belongs to the record whose button opened it, as long as that is sure. The other side of it: a button beside a number that changes all the time, a live price say, has a new id each time. [Declare](#elements) that one. And a button that stands in no row or entry has a new one once something else was pressed, chosen or ticked on the page, because it may be for another customer by then. What your user said yes to is what the question showed them: when the total beside a button is another one by then, the agent has to ask again.
 - **Secrets are out of reach**, even when declared by mistake: see [What is private](#what-is-private). A password field stays one after a "show password" button changes its type, or puts another field in its place; one in a web component does once somebody has typed in it. `secret: true`, or `data-agent-secret`, does the same for any field.
 - **Mark risk honestly.** A declared button without a `risk` counts as harmless, unless it submits a form or its words say that it saves, sends or deletes. In a declared list, mark other people's text with `untrusted: true`.
@@ -230,7 +266,7 @@ Pass `getDialog` to tell the agent the dialog's name; without it, it only learns
 
 A snapshot carries the path of the page (`route`), never the query or the fragment, which can hold private things. A one-way hash of the whole address (`address`) goes with it, so that what your user allowed on `/order?id=5` can't run on `/order?id=6`. It is made from the real location, also with `getRoute`. If the address stays the same while the record changes, put the record in the label of what saves it ("Refund order 1042") or in `getDialog`: a page's title is shown on the card, but not compared. If your app rewrites its query or fragment by itself, on every scroll say, the agent has to look again each time.
 
-Outside production builds the console warns about buttons and fields without a name, `data-agent-risk="none"`, submit buttons declared without a risk, secret fields with ops, and `data-agent-ops` or `data-agent-share` on ids outside your list.
+Outside production builds the console warns about buttons and fields without a name, `data-agent-risk="none"`, submit buttons declared without a risk, other people's text where nothing is asked, secret fields with ops, and `data-agent-ops` or `data-agent-share` on ids outside your list.
 
 ## Options
 
@@ -239,6 +275,7 @@ Outside production builds the console warns about buttons and fields without a n
 | `iframe` or `getChatWindow` | The chat's iframe, or a function giving its window |
 | `chatOrigin` | Its exact origin, or a function when it is known later |
 | `automatic` | `false` leaves the agent only what you declare. On by default |
+| `ask` | How much your user is asked: [`"important"`, `"never"` or `"always"`](#more-questions-or-none), or a function. When its answer changes, call `agent.refresh()` |
 | `attributeIds` | The ids attributes may declare |
 | `ops` | Narrows what the agent may ask at all, e.g. `["snapshot", "point"]` |
 | `events` | Names of the events you send |

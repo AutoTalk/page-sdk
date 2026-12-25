@@ -141,7 +141,7 @@ function iconName(root: Element): string {
 			?? /^([A-Z]\w+)Icon$/u.exec(attr(el, "data-testid") ?? "")?.[1]
 			?? (tagOf(el) === "use" ? (attr(el, "href") ?? attr(el, "xlink:href"))?.split("#")[1]?.replace(/^(?:icon|ic|i)[-_]/u, "") : undefined)
 			?? Array.from(el.classList).map((name) => ICON_CLASS.exec(name)?.[1]).find((name) => name && !ICON_STYLE.test(name));
-		if (said && /^[A-Za-z][\w-]{1,40}$/u.test(said)) return said.replace(/([a-z])([A-Z])/gu, "$1-$2").toLowerCase();
+		if (said && /^[A-Za-z][\w-]{0,40}$/u.test(said)) return said.replace(/([a-z])([A-Z])/gu, "$1-$2").toLowerCase();
 	}
 	return "";
 }

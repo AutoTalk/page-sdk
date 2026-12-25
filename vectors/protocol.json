@@ -673,6 +673,58 @@
 		}
 	},
 	{
+		"name": "pageCapabilities: ask of the whole app",
+		"kind": "pageCapabilities",
+		"input": {
+			"type": "pageCapabilities",
+			"v": 1,
+			"tabId": "tab_1",
+			"ops": [
+				"snapshot"
+			],
+			"ask": "never"
+		},
+		"expected": {
+			"type": "pageCapabilities",
+			"v": 1,
+			"tabId": "tab_1",
+			"ops": [
+				"snapshot"
+			],
+			"ask": "never",
+			"routes": [],
+			"functions": [],
+			"looks": [],
+			"events": []
+		}
+	},
+	{
+		"name": "pageCapabilities: an ask that is none of the three asks most",
+		"kind": "pageCapabilities",
+		"input": {
+			"type": "pageCapabilities",
+			"v": 1,
+			"tabId": "tab_1",
+			"ops": [
+				"snapshot"
+			],
+			"ask": "Never"
+		},
+		"expected": {
+			"type": "pageCapabilities",
+			"v": 1,
+			"tabId": "tab_1",
+			"ops": [
+				"snapshot"
+			],
+			"ask": "always",
+			"routes": [],
+			"functions": [],
+			"looks": [],
+			"events": []
+		}
+	},
+	{
 		"name": "pageRequest: snapshot",
 		"kind": "pageRequest",
 		"input": {
@@ -11606,6 +11658,186 @@
 					"p"
 				]
 			}
+		}
+	},
+	{
+		"name": "snapshot: ask of elements and regions, left out where nothing is said, and most for what is none of the three",
+		"kind": "snapshot",
+		"input": {
+			"snapshotId": "s_1",
+			"route": "/tasks",
+			"title": "Tasks",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "a",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm",
+					"ask": "never"
+				},
+				{
+					"id": "b",
+					"role": "button",
+					"label": "b",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm"
+				},
+				{
+					"id": "c",
+					"role": "button",
+					"label": "c",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm",
+					"ask": "important"
+				},
+				{
+					"id": "d",
+					"role": "button",
+					"label": "d",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm",
+					"ask": ""
+				},
+				{
+					"id": "e",
+					"role": "button",
+					"label": "e",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm",
+					"ask": null
+				}
+			],
+			"messages": [],
+			"regions": [
+				{
+					"id": "tasks",
+					"role": "list",
+					"label": "tasks",
+					"columns": [],
+					"rows": [],
+					"untrusted": false,
+					"ask": "never"
+				},
+				{
+					"id": "orders",
+					"role": "list",
+					"label": "orders",
+					"columns": [],
+					"rows": [],
+					"untrusted": false,
+					"ask": [
+						"never"
+					]
+				},
+				{
+					"id": "notes",
+					"role": "list",
+					"label": "notes",
+					"columns": [],
+					"rows": [],
+					"untrusted": false
+				}
+			]
+		},
+		"expected": {
+			"snapshotId": "s_1",
+			"route": "/tasks",
+			"title": "Tasks",
+			"dialog": null,
+			"truncated": false,
+			"elements": [
+				{
+					"id": "a",
+					"role": "button",
+					"label": "a",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm",
+					"ask": "never"
+				},
+				{
+					"id": "b",
+					"role": "button",
+					"label": "b",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm"
+				},
+				{
+					"id": "c",
+					"role": "button",
+					"label": "c",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm",
+					"ask": "important"
+				},
+				{
+					"id": "d",
+					"role": "button",
+					"label": "d",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm",
+					"ask": "always"
+				},
+				{
+					"id": "e",
+					"role": "button",
+					"label": "e",
+					"ops": [
+						"click"
+					],
+					"risk": "confirm",
+					"ask": "always"
+				}
+			],
+			"messages": [],
+			"regions": [
+				{
+					"id": "tasks",
+					"role": "list",
+					"label": "tasks",
+					"columns": [],
+					"rows": [],
+					"untrusted": false,
+					"ask": "never"
+				},
+				{
+					"id": "orders",
+					"role": "list",
+					"label": "orders",
+					"columns": [],
+					"rows": [],
+					"untrusted": false,
+					"ask": "always"
+				},
+				{
+					"id": "notes",
+					"role": "list",
+					"label": "notes",
+					"columns": [],
+					"rows": [],
+					"untrusted": false
+				}
+			]
 		}
 	},
 	{

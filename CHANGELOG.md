@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+**You decide how much your user is asked.** AutoTalk now asks only before the agent saves, sends, deletes or pays. Until now it also asked before it first used the page, and for each button that nothing explains. That holds for every page, also with an earlier version of this SDK. **So mark each button that saves or deletes and doesn't say so** with `data-agent-risk="confirm"`: until now its first press was asked about.
+
+- `ask: "never"` lets the agent do everything at once, but for what you marked. `ask: "always"` brings the earlier questions back.
+- `registerAsk(element, …)`, and `useAgentAsk(…)` in React, say it for one part of the page. The closest one counts. A dialog or menu belongs to the part whose button opened it; when that is not sure, the strictest setting in your code counts. Give what you lay over the page the role `dialog`, `alertdialog`, `menu` or `listbox`.
+- A button with only an icon now asks every time, unless the icon plainly just shows, opens or closes something. Give it an `aria-label`: the console lists those without one.
+- A declared button without a `risk` asks when its words say that it saves, sends or deletes, and when it stands in a part marked `data-agent-risk="confirm"`, also with `automatic: false`. So do the rows of a declared list in such a part.
+- `ask` takes an AutoTalk server that knows it. An earlier one asks as before.
+
 ## 0.4.0
 
 **The SDK finds what is on the page by itself.** Until now the agent knew only what you declared. After this update it reads all the text your user sees, and can use the links, fields and buttons on it. **Mark what it must not read before you update**, or pass `automatic: false` to keep things as they were.

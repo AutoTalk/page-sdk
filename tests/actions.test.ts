@@ -67,7 +67,7 @@ describe("native controls", () => {
 
 it("a press that no code of the page's answers for is told as one: a fill, a handler's and a move to a field are not", async () => {
 	const page = openPage(`<button id="plain" type="button">Refund</button><button id="own" type="button">Export</button><input id="f">`);
-	page.agent.registerElement("plain", page.$("#plain"), {label: "Refund", ops: ["click", "focus"]});
+	page.agent.registerElement("plain", page.$("#plain"), {label: "Refund", ops: ["click", "focus"], risk: "none"});
 	page.agent.registerElement("own", page.$("#own"), {label: "Export", ops: ["click"], handlers: {click: () => {}}});
 	page.agent.registerElement("f", page.$("#f"), {label: "Note", ops: ["fill"]});
 	expect(await page.act("plain", {op: "click"})).toMatchObject({ok: true, untold: true});
@@ -310,7 +310,7 @@ describe("a stale snapshot", () => {
 		["the query", () => history.pushState(null, "", "/?id=6")],
 		["the fragment", () => history.pushState(null, "", "/#6")],
 		["the dialog", (page) => void (page.$("#m").hidden = false)],
-		["the target's label", (_page, options) => void (options.label = "Delete")],
+		["the target's label", (_page, options) => void (options.label = "Next")],
 		["the target's disabled state", (page) => page.$("#b").setAttribute("disabled", "")],
 	])("%s changed: nothing runs", async (_name, change) => {
 		const {page, clicked, options} = shop();

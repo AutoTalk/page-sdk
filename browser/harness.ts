@@ -35,7 +35,7 @@ const CHAT = `<script>
 </script>`;
 
 /** Whatever a chat could send: wrong ones too. */
-type Ask = Partial<Record<keyof PageRequestMessage | "target", unknown>> & {op: string};
+export type Ask = Partial<Record<keyof PageRequestMessage | "target", unknown>> & {op: string};
 
 export class Shop {
 	constructor(readonly page: Page) {}

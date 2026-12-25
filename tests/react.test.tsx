@@ -2,8 +2,9 @@ import {act, cleanup, render} from "@testing-library/react";
 import {StrictMode, useRef, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {
-	PageAgentProvider, useAgentElement, useAgentFunction, useAgentLook, useAgentMessage, useAgentRedaction, useAgentRegion, useAgentRoute, usePageAgent,
+	PageAgentProvider, useAgentAsk, useAgentElement, useAgentFunction, useAgentLook, useAgentMessage, useAgentRedaction, useAgentRegion, useAgentRoute, usePageAgent,
 } from "../src/react.js";
+import type {PageAsks} from "../src/index.js";
 import {CHAT} from "./harness.js";
 
 declare global {
@@ -94,6 +95,31 @@ describe("react", () => {
 		expect((await page.ask({op: "call", target: "reset"})).ok).toBe(true);
 		// `act` holds React's own scheduling back until the answer is out: read the page again.
 		expect((await page.ask({op: "snapshot"})).snapshot.elements[0].value).toBe("");
+	});
+
+	it("useAgentAsk and the provider's ask, under StrictMode: the newest word counts, and an area goes with its component", async () => {
+		const iframe = {current: null as HTMLIFrameElement | null};
+		function Tasks({ask}: {ask: PageAsks}) {
+			const area = useAgentAsk<HTMLDivElement>(ask);
+			return <div ref={area}><button type="button">Delete</button></div>;
+		}
+		const app = (ask: PageAsks | undefined, tasks: PageAsks | null) => (
+			<StrictMode><PageAgentProvider iframeRef={iframe} chatOrigin={CHAT} dev={false} {...(ask ? {ask} : {})}>
+				{tasks ? <Tasks ask={tasks}/> : <button type="button">Delete</button>}<iframe ref={iframe} title="Chat"/>
+			</PageAgentProvider></StrictMode>
+		);
+		const page = mount(app(undefined, "never"));
+		page.say({type: "widgetReady", v: 1});
+		await page.wait();
+		const told = () => page.sent.filter(({type}) => type === "pageCapabilities").at(-1)!.ask;
+		const said = async () => (await page.ask({op: "snapshot", automatic: true})).snapshot.elements.map(({ask}: {ask?: string}) => ask);
+		expect([told(), await said()]).toEqual([undefined, ["never"]]);
+		page.view.rerender(app("never", "always"));
+		await page.wait();
+		expect([told(), await said()]).toEqual(["never", ["always"]]);
+		page.view.rerender(app("always", null));
+		await page.wait();
+		expect([told(), await said()]).toEqual(["always", [undefined]]);
 	});
 
 	it("says so when a controlled input put its own value back", async () => {

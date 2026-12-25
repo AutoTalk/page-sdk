@@ -28,7 +28,7 @@ describe("registry only", () => {
 		const forged = vi.fn();
 		page.$("#forged").addEventListener("click", forged);
 		page.agent.registerElement("discount-save", page.$("#real"), {label: "Save discount", ops: ["click"], risk: "confirm"});
-		expect((await page.look()).elements).toEqual([{id: "discount-save", role: "button", label: "Save discount", ops: ["click"], risk: "confirm"}]);
+		expect((await page.look()).elements).toEqual([{id: "discount-save", role: "button", label: "Save discount", ops: ["click"], risk: "confirm", ask: "important"}]);
 		expect(await page.act("discount-save", {op: "click"})).toMatchObject({ok: false, error: "op_not_allowed"});
 		expect(forged).not.toHaveBeenCalled();
 	});
@@ -152,15 +152,14 @@ describe("secrets are refused, whatever was declared", () => {
 });
 
 describe("a risk nobody gave", () => {
-	it("is taken from what the element says, in automatic mode only; a given one stands", async () => {
+	it("is taken from what the element says, or a mark around it, in every mode; a given one stands", async () => {
 		const page = openPage(`<div id="a">Delete</div><div id="b">x</div><div id="c">Delete</div><div id="d">Next page</div><p data-agent-risk="confirm"><b id="e">Start</b></p>`);
 		for (const [id, options] of Object.entries({a: {label: "Delete order"}, b: {label: "Excluir pedido"}, c: {label: "Delete order", risk: "none"}, d: {label: "Next page"}, e: {label: "Start"}} as const)) {
 			page.agent.registerElement(id, page.$(`#${id}`), {ops: ["click"], ...options});
 		}
 		const risks = (snapshot: {elements: Array<{id: string; risk: string}>}) => Object.fromEntries(snapshot.elements.map(({id, risk}) => [id, risk]));
 		expect(risks(page.agent.snapshot())).toMatchObject({a: "confirm", b: "confirm", c: "none", d: "none", e: "confirm"});
-		// An older chat gets what version 0.3 said.
-		expect(risks(await page.look())).toMatchObject({a: "none", b: "none", c: "none", d: "none", e: "none"});
+		expect(risks(await page.look())).toMatchObject({a: "confirm", b: "confirm", c: "none", d: "none", e: "confirm"});
 	});
 });
 

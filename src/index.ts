@@ -7,4 +7,4 @@ export {
 	type ElementActionContext, type ElementHandler, type ElementOptions, type ElementSource, type FunctionOptions, type Live, type LookOptions,
 	type MessageOptions, type PageParamOptions, type RegionOptions, type RegionRow, type RouteOptions, type RowActionContext, type Unregister,
 } from "./registry.js";
-export type {PageElementOp, PageElementRole, PageHostError, PageOp, PageRegionRole, PageRisk, PageSnapshot} from "./protocol.js";
+export type {PageAsks, PageElementOp, PageElementRole, PageHostError, PageOp, PageRegionRole, PageRisk, PageSnapshot} from "./protocol.js";

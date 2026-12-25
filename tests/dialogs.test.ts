@@ -47,7 +47,7 @@ const shop = (html = `<div id="root"><header>Shop <svg aria-hidden="true"></svg>
 	const page = openPage(html, options);
 	const clicked = vi.fn();
 	page.$("#b").addEventListener("click", clicked);
-	const add = (id: string) => page.agent.registerElement(id, () => document.getElementById(id), {label: id, ops: ["click"]});
+	const add = (id: string) => page.agent.registerElement(id, () => document.getElementById(id), {label: id, ops: ["click"], risk: "none"});
 	add("b");
 	return {page, clicked, add, ids: async () => (await page.look()).elements.map((element) => element.id)};
 };

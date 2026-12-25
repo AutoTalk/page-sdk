@@ -2,8 +2,9 @@
 import {isSecretElement, isShown, type ElementState} from "./dom.js";
 import {
 	isPageParamName, PAGE_ELEMENT_OPS, PAGE_ID_PATTERN,
-	type DeclaredRisk, type PageElementOp, type PageElementRole, type PageHostError, type PageRegionRole,
+	type DeclaredRisk, type PageAsks, type PageElementOp, type PageElementRole, type PageHostError, type PageRegionRole,
 } from "./protocol.js";
+import {askNow, strictest} from "./asking.js";
 import type {Warn} from "./warnings.js";
 
 /** An element, a function that finds it, or a ref. */
@@ -170,6 +171,8 @@ export class Registry {
 	readonly messages = new Set<{source: ElementSource; options: MessageOptions}>();
 	readonly redactions = new Set<ElementSource>();
 	private readonly harmless = new Set<ElementSource>();
+	private readonly asks = new Set<{source: ElementSource; ask: Live<PageAsks>}>();
+	private readonly asksGone = new Set<PageAsks>();
 
 	constructor(private readonly warn: Warn, private readonly onChange: () => void) {}
 
@@ -223,6 +226,32 @@ export class Registry {
 	}
 	harmlessElements(): Element[] {
 		return [...this.harmless].map(elementOf).filter((el): el is Element => el !== null);
+	}
+	addAsk(source: ElementSource, ask: Live<PageAsks>): Unregister {
+		const entry = {source, ask};
+		this.asks.add(entry);
+		return () => {
+			const said = askNow(ask, this.warn);
+			if (this.asks.delete(entry) && said) this.asksGone.add(said);
+		};
+	}
+	/** All that the page's code says of a part, wherever that is, and what it said of parts that are gone: a dialog often takes the place of the one that opened it. */
+	asksAnywhere(): PageAsks[] {
+		return [...[...this.asks].map(({ask}) => askNow(ask, this.warn)).filter((said) => said !== undefined), ...this.asksGone];
+	}
+	/** The parts of the page that say for themselves how much is asked first. Of two that name one element, the stricter counts. */
+	askAreas(): Map<Element, PageAsks> {
+		const areas = new Map<Element, PageAsks>();
+		for (const {source, ask} of this.asks) {
+			const el = elementOf(source);
+			const said = askNow(ask, this.warn);
+			if (el?.isConnected && said) areas.set(el, strictest(said, areas.get(el) ?? said));
+		}
+		return areas;
+	}
+	/** How many areas name nothing on the page: a ref that was never put on an element. */
+	get lostAreas(): number {
+		return [...this.asks].filter(({source}) => !elementOf(source)).length;
 	}
 	redactedElements(): Element[] {
 		return [...this.redactions].map(elementOf).filter((el): el is Element => el !== null);
